@@ -1,4 +1,4 @@
-"""Stage 1 (`v0.1.0`) sealed-archive packager, 40-frame multi-viewport Playwright matrix, and TIDE v1.0 deploy gate."""
+"""Stage 1 (`v0.1.0`) pre-bundled sealed-archive packager, 40-frame multi-viewport Playwright matrix, and TIDE v1.0 deploy gate."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -33,9 +34,10 @@ def ensure_local_launcher(repo_root: Path) -> Path:
     return launcher
 
 
-def collect_runtime_dependency_closure(repo_root: Path) -> set[str]:
-    pkg_json = json.loads((repo_root / "package.json").read_text(encoding="utf-8"))
-    queue = list((pkg_json.get("dependencies") or {}).keys())
+def collect_runtime_dependency_closure(
+    repo_root: Path, root_packages: tuple[str, ...] = ("playwright-core",)
+) -> set[str]:
+    queue = list(root_packages)
     visited: set[str] = set()
     nm_root = repo_root / "node_modules"
 
@@ -69,24 +71,54 @@ def sha256_file(path: Path) -> str:
 
 def build_darwin_arm64_archive(
     repo_root: Path, build_dir: Path
-) -> tuple[Path, Path, str]:
+) -> tuple[Path, Path, str, dict[str, object]]:
     pkg_json = json.loads((repo_root / "package.json").read_text(encoding="utf-8"))
     version = pkg_json["version"]
     stage_root = build_dir / "stage" / "bulgasari"
     runtime_dir = stage_root / "runtime"
+    dist_dir = runtime_dir / "dist"
     bin_dir = stage_root / "bin"
     skills_dst = stage_root / "skills" / "use-bulgasari"
 
     runtime_dir.mkdir(parents=True, mode=0o700)
+    dist_dir.mkdir(parents=True, mode=0o700)
     bin_dir.mkdir(parents=True, mode=0o755)
     skills_dst.parent.mkdir(parents=True, mode=0o755)
 
-    shutil.copy2(repo_root / "package.json", runtime_dir / "package.json")
-    shutil.copy2(repo_root / "bun.lock", runtime_dir / "bun.lock")
-    shutil.copytree(repo_root / "src", runtime_dir / "src")
+    # Pre-bundle TypeScript CLI + pure JS libs (`yaml`, `pngjs`, `pixelmatch`) into code-split ESM chunks
+    bundle_proc = subprocess.run(
+        ["bun", str(repo_root / "scripts" / "bundle_runtime.ts"), str(dist_dir)],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if bundle_proc.returncode != 0:
+        raise RuntimeError(
+            f"Bun.build pre-bundling failed:\n{bundle_proc.stdout}\n{bundle_proc.stderr}"
+        )
+    bundle_meta = json.loads(bundle_proc.stdout.strip())
+    outputs = bundle_meta.get("outputs") or []
+    if len(outputs) < 2:
+        raise RuntimeError(
+            f"Expected code-split lazy chunks from Bun.build, got {len(outputs)} file(s)"
+        )
+
+    runtime_pkg = {
+        "name": "bulgasari-runtime",
+        "version": version,
+        "private": True,
+        "type": "module",
+        "dependencies": {
+            "playwright-core": (pkg_json.get("dependencies") or {})["playwright-core"]
+        },
+    }
+    (runtime_dir / "package.json").write_text(
+        json.dumps(runtime_pkg, indent=2) + "\n", encoding="utf-8"
+    )
     shutil.copytree(repo_root / "skills" / "use-bulgasari", skills_dst)
 
-    closure = collect_runtime_dependency_closure(repo_root)
+    closure = collect_runtime_dependency_closure(repo_root, ("playwright-core",))
     nm_dst = runtime_dir / "node_modules"
     nm_dst.mkdir(parents=True)
     for pkg_name in sorted(closure):
@@ -102,7 +134,7 @@ def build_darwin_arm64_archive(
         'SCRIPT_PATH="${0:A}"\n'
         'INSTALL_HOME="${SCRIPT_PATH:h:h}"\n'
         'export BULGASARI_HOME="${BULGASARI_HOME:-$INSTALL_HOME}"\n'
-        'exec bun "$INSTALL_HOME/runtime/src/cli/main.ts" "$@"\n',
+        'exec bun "$INSTALL_HOME/runtime/dist/main.js" "$@"\n',
         encoding="utf-8",
     )
     packaged_launcher.chmod(0o755)
@@ -115,7 +147,7 @@ def build_darwin_arm64_archive(
     digest = sha256_file(archive_path)
     sums_path = build_dir / "SHA256SUMS"
     sums_path.write_text(f"{digest}  {archive_name}\n", encoding="utf-8")
-    return archive_path, sums_path, version
+    return archive_path, sums_path, version, bundle_meta
 
 
 def compute_python_tide_tree_digest(skill_root: Path) -> str:
@@ -166,7 +198,7 @@ def compute_python_tide_tree_digest(skill_root: Path) -> str:
 
 def verify_sealed_archive_and_matrix(
     repo_root: Path, archive_path: Path, scratch_root: Path
-) -> None:
+) -> dict[str, float]:
     extract_parent = scratch_root / "isolated-root-kernel"
     extract_parent.mkdir(parents=True, mode=0o700)
     with tarfile.open(archive_path, "r:gz") as tf:
@@ -176,6 +208,13 @@ def verify_sealed_archive_and_matrix(
     installed_home.chmod(0o700)
     launcher = installed_home / "bin" / "bulgasari"
     assert launcher.is_file() and os.access(launcher, os.X_OK)
+
+    # Ensure entry chunk does not eagerly import playwright-core at top level
+    entry_js = (installed_home / "runtime" / "dist" / "main.js").read_text(
+        encoding="utf-8"
+    )
+    assert 'from"playwright-core"' not in entry_js
+    assert 'from "playwright-core"' not in entry_js
 
     # 1. Verify skill size (< 10,000 B) and tide-tree-sha256/v1 parity across repo, archive, and CLI contract
     repo_skill_md = repo_root / "skills" / "use-bulgasari" / "SKILL.md"
@@ -192,6 +231,7 @@ def verify_sealed_archive_and_matrix(
     env["BULGASARI_HOME"] = str(installed_home)
     env["BULGASARI_TEST_INSTALLED_BINARY"] = str(launcher)
 
+    t0_contract = time.perf_counter()
     contract_proc = subprocess.run(
         [str(launcher), "version", "--contract", "--json"],
         cwd="/tmp",
@@ -200,6 +240,7 @@ def verify_sealed_archive_and_matrix(
         text=True,
         check=True,
     )
+    contract_ms = (time.perf_counter() - t0_contract) * 1000.0
     contract = json.loads(contract_proc.stdout)
     assert contract["paired_skills"][0]["tree_digest"] == expected_digest
 
@@ -293,6 +334,7 @@ def verify_sealed_archive_and_matrix(
     )
 
     bundle_out = scratch_root / "haeryong-40-bundle"
+    t0_matrix = time.perf_counter()
     v_proc = subprocess.run(
         [
             str(launcher),
@@ -309,6 +351,7 @@ def verify_sealed_archive_and_matrix(
         text=True,
         check=False,
     )
+    matrix_sec = time.perf_counter() - t0_matrix
     if v_proc.returncode != 0:
         raise RuntimeError(f"40-frame variants matrix failed: {v_proc.stderr}")
     v_doc = json.loads(v_proc.stdout)
@@ -361,7 +404,6 @@ def verify_sealed_archive_and_matrix(
     assert receipt_sidecar.is_file()
     assert (receipt_sidecar.stat().st_mode & 0o777) == 0o600
 
-    # Plant untracked file -> MUST refuse with exit 2 and WORKTREE_DIRTY
     (disp_repo / "dirty.txt").write_text("untracked\n", encoding="utf-8")
     dirty_rcpt = subprocess.run(
         [str(launcher), "golden", "compare", "-C", str(disp_repo), "--receipt-json"],
@@ -403,6 +445,11 @@ def verify_sealed_archive_and_matrix(
             sys.stderr.write(tide_proc.stdout + "\n" + tide_proc.stderr + "\n")
             raise RuntimeError(f"tide check failed with exit {tide_proc.returncode}")
 
+    return {
+        "contract_ms": round(contract_ms, 1),
+        "matrix_sec": round(matrix_sec, 2),
+    }
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -422,10 +469,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         build_dir = scratch_root / "dist"
         build_dir.mkdir(parents=True, mode=0o700)
-        archive_path, sums_path, version = build_darwin_arm64_archive(
+        archive_path, sums_path, version, bundle_meta = build_darwin_arm64_archive(
             REPO_ROOT, build_dir
         )
-        verify_sealed_archive_and_matrix(REPO_ROOT, archive_path, scratch_root)
+        metrics = verify_sealed_archive_and_matrix(
+            REPO_ROOT, archive_path, scratch_root
+        )
 
         if args.keep_dist:
             out_dist = Path(args.keep_dist).expanduser().resolve()
@@ -435,9 +484,11 @@ def main(argv: list[str] | None = None) -> int:
             shutil.copy2(archive_path, out_dist / archive_path.name)
             shutil.copy2(sums_path, out_dist / sums_path.name)
 
+        chunk_count = len(bundle_meta.get("outputs") or [])
         print(
-            f"bulgasari deploy gate passed: v{version} darwin-arm64 archive ({archive_path.stat().st_size} B), "
-            "40-frame Haeryong matrix, packaged E2E suites, and TIDE v1.0 conformance verified."
+            f"bulgasari deploy gate passed: v{version} darwin-arm64 archive "
+            f"({archive_path.stat().st_size} B, {chunk_count} code-split chunks, "
+            f"TIDE-1A cold start {metrics['contract_ms']} ms, 40-frame matrix {metrics['matrix_sec']} s)."
         )
         return 0
     finally:
