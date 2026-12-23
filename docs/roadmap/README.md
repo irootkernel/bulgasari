@@ -29,8 +29,8 @@ Epic status is independent of child task status. Completing every child task doe
 | Epic | Title | Status |
 | --- | --- | --- |
 | EPIC-000 | Independent tasks | In Progress |
-| EPIC-001 | Establish TypeScript/Bun TIDE-CLI foundation, ~/.root-kernel/bulgasari home, and Vitest/pytest harness | Planned |
-| EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | Planned |
+| EPIC-001 | Establish TypeScript/Bun TIDE-CLI foundation, ~/.root-kernel/bulgasari home, and Vitest/pytest harness | Completed |
+| EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | In Progress |
 | EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | Planned |
 | EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | Planned |
 | EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | Planned |
@@ -43,11 +43,11 @@ Epic status is independent of child task status. Completing every child task doe
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
-| TASK-001 | Bootstrap repository environment, canonical 8-role `docs/` tree, and Make-owned `test-e2e-{system,ui}` skeleton | Establish root `AGENTS.md`, `TESTING.md` (`aquarium-test-contract/v2`, `Profile: make`), `.gaori/tester.yaml` (`e2e-system`/`e2e-ui`), `.mulgae/config.yaml` (`artist` enabled), `package.json` (`bun@1.3.14`), `tsconfig.json`, `docs/` 8-role structure, directory `AGENTS.md` guides, and read-only `make test-prepare`. | In Progress | — |
+| TASK-001 | Bootstrap repository environment, canonical 8-role `docs/` tree, and Make-owned `test-e2e-{system,ui}` skeleton | Establish root `AGENTS.md`, `TESTING.md` (`aquarium-test-contract/v2`, `Profile: make`), `.gaori/tester.yaml` (`e2e-system`/`e2e-ui`), `.mulgae/config.yaml` (`artist` enabled), `package.json` (`bun@1.3.14`), `tsconfig.json`, `docs/` 8-role structure, directory `AGENTS.md` guides, and read-only `make test-prepare`. | Completed | — |
 
 ## EPIC-001: Establish TypeScript/Bun TIDE-CLI Foundation, ~/.root-kernel/bulgasari Home, and Vitest/pytest Harness
 
-**Status:** `Planned`
+**Status:** `Completed`
 
 **Target Release:** `v0.1.0` (Stage 1)
 
@@ -59,9 +59,9 @@ Initialize `bun.lock` (`bun@1.3.14`), build the TypeScript CLI core (`src/cli`, 
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
-| TASK-002 | Pin `bun.lock` and implement `TIDE-CLI` `version`, `doctor`, `clean`, and `tide-tree-sha256/v1` skill digest | Deliver bare-SemVer `version --json`, 6-surface zero-access `version --contract --json` (honest Stage 1 `capabilities[]`, `0` MCP), zero-write `doctor` (`tide.doctor/v1`), `clean` (`workspace` & `global`), and `~/.root-kernel/bulgasari` + `/config.yaml` helpers. | Planned | TASK-001 |
-| TASK-003 | Implement untracked-clean zero-object-write scratch `tree_oid` `TIDE-2` receipt helper | Enforce clean unstaged + zero non-ignored untracked checks (`WORKTREE_DIRTY`), `fail` vs. `blocked` (`ENV_INCONCLUSIVE` / `GOLDEN_MISSING` in `summary`), and `lstat` (`0700` dirs) + `fs.linkSync` (`0600`) sidecars. | Planned | TASK-002 |
-| TASK-004 | Establish Vitest unit/int suites and split `test-e2e-system` / `test-e2e-ui` `pytest` harnesses | Wire 1x-browser-reuse Vitest integration helpers and `BULGASARI_TEST_INSTALLED_BINARY` Python E2E harnesses, passing `make test`. | Planned | TASK-002; TASK-003 |
+| TASK-002 | Pin `bun.lock` and implement `TIDE-CLI` `version`, `doctor`, `clean`, and `tide-tree-sha256/v1` skill digest | Deliver bare-SemVer `version --json`, 6-surface zero-access `version --contract --json` (honest Stage 1 `capabilities[]`, `0` MCP), zero-write `doctor` (`tide.doctor/v1`), `clean` (`workspace` & `global`), and `~/.root-kernel/bulgasari` + `/config.yaml` helpers. | Completed | TASK-001 |
+| TASK-003 | Implement untracked-clean zero-object-write scratch `tree_oid` `TIDE-2` receipt helper | Enforce clean unstaged + zero non-ignored untracked checks (`WORKTREE_DIRTY`), `fail` vs. `blocked` (`ENV_INCONCLUSIVE` / `GOLDEN_MISSING` in `summary`), and `lstat` (`0700` dirs) + `fs.linkSync` (`0600`) sidecars. | Completed | TASK-002 |
+| TASK-004 | Establish Vitest unit/int suites and split `test-e2e-system` / `test-e2e-ui` `pytest` harnesses | Wire 1x-browser-reuse Vitest integration helpers and `BULGASARI_TEST_INSTALLED_BINARY` Python E2E harnesses, passing `make test`. | Completed | TASK-002; TASK-003 |
 
 ## EPIC-002: Implement Design DNA Extraction (extract-style), OKLCH/Concentric-Radius Schemas, and 4 Built-In Archetypes
 

@@ -22,9 +22,9 @@ Deliver `bulgasari v0.1.0` (`~/.root-kernel/bulgasari/` packaged TypeScript/Bun 
 ## 3. Epic Checklists
 
 ### `EPIC-001` (`TASK-002`–`TASK-004`)
-- [ ] `bun.lock` pinned (`bun@1.3.14`); `bulgasari version` (`bulgasari v0.1.0`), bare-SemVer `version --json` (`"0.1.0"`), 6-surface zero-access `version --contract --json` (5 Stage 1 capabilities, `0` MCP, verified against the 4 `tide-tree-sha256/v1` golden vectors), zero-write `doctor --contract --json`, and `clean` (`workspace` & `global`).
-- [ ] Untracked-clean scratch `tree_oid` `TIDE-2` receipt generator (`WORKTREE_DIRTY` on unstaged/untracked files, `fail` vs. `blocked`, `lstat` `0700` dirs + `fs.linkSync` `0600` sidecars).
-- [ ] Make-owned Vitest `test-unit` / `test-int` and split `pytest` `test-e2e-system` / `test-e2e-ui` green via `make test`.
+- [x] `bun.lock` pinned (`bun@1.3.14`); `bulgasari version` (`bulgasari v0.1.0`), bare-SemVer `version --json` (`"0.1.0"`), 6-surface zero-access `version --contract --json` (5 Stage 1 capabilities, `0` MCP, verified against the 4 `tide-tree-sha256/v1` golden vectors), zero-write `doctor --contract --json`, and `clean` (`workspace` & `global`).
+- [x] Untracked-clean scratch `tree_oid` `TIDE-2` receipt generator (`WORKTREE_DIRTY` on unstaged/untracked files, `fail` vs. `blocked`, `lstat` `0700` dirs + `fs.linkSync` `0600` sidecars).
+- [x] Make-owned Vitest `test-unit` / `test-int` and split `pytest` `test-e2e-system` / `test-e2e-ui` green via `make test`.
 
 ### `EPIC-002` (`TASK-005`–`TASK-006`)
 - [ ] Pure mathematical sRGB -> OKLab -> OKLCH & APCA `0.0.98G-4g` (`Lc`) core + Draft 2020-12 `bulgasari.tokens/v1` validator + 4 built-in archetype YAML packs.
