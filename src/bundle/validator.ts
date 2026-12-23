@@ -1,11 +1,11 @@
 /**
  * Build-time and runtime verifier for `Haeryong viewer-protocol` (`TASK-017-01` `W1`/`N1`)
- * and `Gul I6 v2` (`origin === "null"`) root-`index.html` bundles.
+ * and `Gul I6 v2` (`origin === "null"`) root-`index.html` bundles (`src/bundle/validator.ts`).
  */
 
 import fs from "node:fs";
 import path from "node:path";
-import { TideError } from "../tide/errors.js";
+import { BulgasariDomainError } from "../dna/errors.js";
 
 export const MAX_HAERYONG_BUNDLE_BYTES = 25 * 1024 * 1024; // 26,214,400 bytes
 
@@ -126,8 +126,8 @@ export function parseMaxBundleBytes(raw: string | undefined): number {
   if (raw === undefined) return MAX_HAERYONG_BUNDLE_BYTES;
   const parsed = Number.parseInt(raw.trim(), 10);
   if (!Number.isFinite(parsed) || parsed <= 0 || String(parsed) !== raw.trim()) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
       `Invalid --max-bundle-bytes ${JSON.stringify(raw)} (expected positive integer byte limit)`,
     );
   }

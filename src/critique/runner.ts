@@ -1,5 +1,5 @@
 /**
- * `bulgasari critique` command runner connecting Playwright / saved captures to the 7-point Designer X-Ray evaluator.
+ * `bulgasari critique` command runner connecting Playwright / saved captures to the 7-point Designer X-Ray evaluator (`src/critique/runner.ts`).
  */
 
 import fs from "node:fs";
@@ -14,12 +14,13 @@ import {
   resolveCaptureTargetUrl,
 } from "../capture/index.js";
 import {
+  BulgasariDomainError,
   type BulgasariTokensV1,
   getArchetypePreset,
   loadTokensFromFileOrDir,
 } from "../dna/index.js";
-import { TideError } from "../tide/errors.js";
-import { type BulgasariCritiqueV1, evaluateXrayScene } from "./rules.js";
+import { evaluateXrayScene } from "./evaluate.js";
+import type { BulgasariCritiqueV1 } from "./types.js";
 
 export async function runCritiqueCommand(options: {
   readonly htmlPath: string | null;
@@ -38,14 +39,14 @@ export async function runCritiqueCommand(options: {
   const sourceCount =
     (options.htmlPath ? 1 : 0) + (options.targetUrl ? 1 : 0) + (options.captureDir ? 1 : 0);
   if (sourceCount === 0) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
       "bulgasari critique requires one target source (--html <file>, --target-url <local-url>, or --capture <dir>)",
     );
   }
   if (sourceCount > 1) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
       "Pass only one of --html, --target-url, or --capture to bulgasari critique",
     );
   }
@@ -75,7 +76,7 @@ export async function runCritiqueCommand(options: {
   const viewport = parseViewportSpec(options.viewportOpt ?? undefined);
   const themeRaw = options.themeOpt ?? "dark";
   if (themeRaw !== "light" && themeRaw !== "dark") {
-    throw new TideError("INVALID_USAGE", `Invalid --theme ${JSON.stringify(themeRaw)}`);
+    throw new BulgasariDomainError("USAGE_ERROR", `Invalid --theme ${JSON.stringify(themeRaw)}`);
   }
 
   let scene: CapturedScene;

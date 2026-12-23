@@ -1,6 +1,9 @@
 /**
- * TIDE v1.0 closed 11-code error model (`tide.error/v1`) and UTF-8 surrogate sanitization.
+ * TIDE v1.0 closed 11-code error model (`tide.error/v1`), domain-to-protocol boundary mapper,
+ * and UTF-8 surrogate sanitization.
  */
+
+import { BulgasariDomainError } from "../dna/errors.js";
 
 export const TIDE_ERROR_CODES = [
   "INVALID_USAGE",
@@ -28,6 +31,34 @@ export class TideError extends Error {
     this.code = code;
     this.exitCode = exitCode;
   }
+}
+
+/**
+ * Maps pure domain errors or protocol errors into the closed 11-code `tide.error/v1` taxonomy at the CLI boundary.
+ */
+export function mapToTideError(err: unknown): {
+  readonly code: TideErrorCode;
+  readonly message: string;
+  readonly exitCode: number;
+} {
+  if (err instanceof TideError) {
+    return { code: err.code, message: err.message, exitCode: err.exitCode };
+  }
+  if (err instanceof BulgasariDomainError) {
+    switch (err.kind) {
+      case "USAGE_ERROR":
+      case "SCHEMA_ERROR":
+        return { code: "INVALID_USAGE", message: err.message, exitCode: err.exitCode };
+      case "SYMLINK_UNSAFE":
+        return { code: "REPOSITORY_SYMLINKED", message: err.message, exitCode: err.exitCode };
+      case "ENV_INCONCLUSIVE":
+      case "LIMIT_EXCEEDED":
+      case "INTERNAL_ERROR":
+        return { code: "INTERNAL_ERROR", message: err.message, exitCode: err.exitCode };
+    }
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return { code: "INTERNAL_ERROR", message, exitCode: 2 };
 }
 
 /**

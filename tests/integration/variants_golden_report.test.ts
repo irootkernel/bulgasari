@@ -9,8 +9,8 @@ import {
   runVariantsStudio,
   validateHaeryongBundleDir,
 } from "../../src/bundle/index.js";
+import { closeBrowserSafely, launchDeterministicChromium } from "../../src/capture/index.js";
 import { runCliAsync } from "../../src/cli/main.js";
-import { closeBrowserSafely, launchDeterministicChromium } from "../../src/dna/index.js";
 import { runGoldenCompare, runGoldenPropose } from "../../src/golden/index.js";
 import { getSanitizedGitEnv, safeRealpath } from "../../src/tide/index.js";
 

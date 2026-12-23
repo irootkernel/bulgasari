@@ -4,10 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import type { Browser } from "playwright-core";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { runCaptureCommand } from "../../src/capture/index.js";
+import {
+  closeBrowserSafely,
+  launchDeterministicChromium,
+  runCaptureCommand,
+} from "../../src/capture/index.js";
 import { runCliAsync } from "../../src/cli/main.js";
 import { runCritiqueCommand } from "../../src/critique/index.js";
-import { closeBrowserSafely, launchDeterministicChromium } from "../../src/dna/index.js";
 import { getSanitizedGitEnv, safeRealpath } from "../../src/tide/index.js";
 
 describe("Playwright 1x-reused capture, Designer X-Ray live DOM critique, and TIDE-2 receipts", () => {

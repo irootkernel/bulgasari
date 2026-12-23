@@ -1,6 +1,5 @@
 /**
- * Untracked-clean zero-object-write scratch `tree_oid` TIDE-2 receipt engine (`tide.receipt/v1`, <= 2,048 B)
- * and atomic `lstatSync` (0700) + `fs.linkSync` (0600) no-clobber sidecar writer.
+ * Untracked-clean zero-object-write scratch `tree_oid` TIDE-2 receipt builder (`tide.receipt/v1`, <= 2,048 B) (`src/tide/receipt.ts`).
  */
 
 import { spawnSync } from "node:child_process";
@@ -66,7 +65,10 @@ export function formatUtcTimestamp(date: Date = new Date()): string {
   return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
-function resolveGitDirs(canonicalRoot: string, env: NodeJS.ProcessEnv): {
+function resolveGitDirs(
+  canonicalRoot: string,
+  env: NodeJS.ProcessEnv,
+): {
   gitDirAbs: string;
   gitCommonDirAbs: string;
 } {
@@ -99,7 +101,9 @@ function resolveGitDirs(canonicalRoot: string, env: NodeJS.ProcessEnv): {
   }
 
   const rawGitDir = path.isAbsolute(lines[0]) ? lines[0] : path.resolve(canonicalRoot, lines[0]);
-  const rawCommonDir = path.isAbsolute(lines[1]) ? lines[1] : path.resolve(canonicalRoot, lines[1]);
+  const rawCommonDir = path.isAbsolute(lines[1])
+    ? lines[1]
+    : path.resolve(canonicalRoot, lines[1]);
 
   if (fs.lstatSync(rawGitDir).isSymbolicLink() || fs.lstatSync(rawCommonDir).isSymbolicLink()) {
     throw new TideError("REPOSITORY_SYMLINKED", "Git metadata directory is a symlink");
@@ -111,16 +115,10 @@ function resolveGitDirs(canonicalRoot: string, env: NodeJS.ProcessEnv): {
   };
 }
 
-/**
- * Verifies the Git worktree is completely untracked-clean and unstaged-clean,
- * then computes the staged `tree_oid` using a scratch index + scratch object dir
- * so `.git/index` and `.git/objects` receive ZERO writes.
- */
 export function captureStagedSubject(canonicalRoot: string): StagedSubjectSnapshot {
   const env = getSanitizedGitEnv();
   const { gitDirAbs, gitCommonDirAbs } = resolveGitDirs(canonicalRoot, env);
 
-  // 1. Check unmerged index entries
   const unmerged = spawnSync(
     "git",
     ["-C", canonicalRoot, "--literal-pathspecs", "ls-files", "--unmerged", "-z"],
@@ -133,7 +131,6 @@ export function captureStagedSubject(canonicalRoot: string): StagedSubjectSnapsh
     throw new TideError("INDEX_UNMERGED", "Git index contains unmerged conflict entries");
   }
 
-  // 2. Check unstaged tracked modifications
   const diffFiles = spawnSync(
     "git",
     ["-C", canonicalRoot, "diff-files", "--quiet", "--ignore-submodules", "--"],
@@ -146,7 +143,6 @@ export function captureStagedSubject(canonicalRoot: string): StagedSubjectSnapsh
     );
   }
 
-  // 3. Check non-ignored untracked files
   const untracked = spawnSync(
     "git",
     [
@@ -170,7 +166,6 @@ export function captureStagedSubject(canonicalRoot: string): StagedSubjectSnapsh
     );
   }
 
-  // 4. Resolve HEAD commit OID (null if unborn HEAD)
   let headOid: string | null = null;
   const headRes = spawnSync(
     "git",
@@ -184,7 +179,6 @@ export function captureStagedSubject(canonicalRoot: string): StagedSubjectSnapsh
     }
   }
 
-  // 5. Compute scratch tree_oid with zero writes to .git/objects or .git/index
   const tmpBase = safeRealpath(os.tmpdir());
   const scratchDir = fs.mkdtempSync(path.join(tmpBase, "bulgasari-tide-idx-"));
   fs.chmodSync(scratchDir, 0o700);
@@ -249,7 +243,6 @@ export function captureStagedSubject(canonicalRoot: string): StagedSubjectSnapsh
       throw new TideError("INTERNAL_ERROR", `Invalid tree_oid from git write-tree: ${treeOid}`);
     }
 
-    // Detect intent-to-add (`git add -N`) entries that git write-tree omits
     const itaCheck = spawnSync(
       "git",
       [
@@ -343,9 +336,6 @@ export interface BuildReceiptParams {
   readonly finished_at?: string;
 }
 
-/**
- * Builds, validates, and reduces a `tide.receipt/v1` JSON string to strictly `<= 2,048` UTF-8 bytes (including trailing newline).
- */
 export function buildAndReduceReceipt(params: BuildReceiptParams): {
   envelope: TideReceiptEnvelope;
   jsonLine: string;
@@ -375,7 +365,6 @@ export function buildAndReduceReceipt(params: BuildReceiptParams): {
       resolvedArtifact === params.subject.root ||
       resolvedArtifact.startsWith(`${params.subject.root}/`)
     ) {
-      // Artifact refs inside subject.root are disallowed on TIDE-2 receipts.
       artifactRef = null;
     }
   }
@@ -413,7 +402,6 @@ export function buildAndReduceReceipt(params: BuildReceiptParams): {
     finished_at: finishedAt,
   });
 
-  // Max JSON bytes excluding trailing '\n' so json + '\n' <= 2048 bytes
   const maxJsonBytes = MAX_RECEIPT_BYTES - 1;
 
   let envObj = makeEnvelope(summary, corrRefs);
@@ -422,7 +410,6 @@ export function buildAndReduceReceipt(params: BuildReceiptParams): {
     return { envelope: envObj, jsonLine: `${serialized}\n` };
   }
 
-  // Step 1: Shorten summary code-point-by-code-point
   const summaryCps = Array.from(summary);
   for (let len = summaryCps.length - 1; len >= 0; len--) {
     const candidateSummary = len === 0 ? "" : `${summaryCps.slice(0, len).join("")}...`;
@@ -437,7 +424,6 @@ export function buildAndReduceReceipt(params: BuildReceiptParams): {
     }
   }
 
-  // Step 2: Drop trailing correlation_refs one by one
   while (corrRefs.length > 0) {
     corrRefs.pop();
     envObj = makeEnvelope(summary, corrRefs);
@@ -451,225 +437,4 @@ export function buildAndReduceReceipt(params: BuildReceiptParams): {
     "RECEIPT_TOO_LARGE",
     `Serialized tide.receipt/v1 (${Buffer.byteLength(serialized, "utf8") + 1} B) exceeds ${MAX_RECEIPT_BYTES} B ceiling`,
   );
-}
-
-const OS_ROOT_SYMLINKS = new Set(["/tmp", "/var", "/etc"]);
-
-/**
- * Atomically publishes `jsonLine` to `rawReceiptDest` using `lstatSync`-guarded `0700` directory creation
- * and `0600` temp file + `fs.linkSync` no-clobber hard-linking.
- */
-export function writeReceiptSidecar(
-  canonicalRoot: string,
-  gitDirAbs: string,
-  rawReceiptDest: string,
-  jsonLine: string,
-): void {
-  if (!rawReceiptDest || !path.isAbsolute(rawReceiptDest)) {
-    throw new TideError(
-      "INVALID_USAGE",
-      `--receipt-file must be an absolute path (got ${JSON.stringify(rawReceiptDest)})`,
-    );
-  }
-  if (rawReceiptDest.endsWith("/")) {
-    throw new TideError("INVALID_USAGE", `--receipt-file must name a file, not a directory: ${rawReceiptDest}`);
-  }
-
-  const rawSegments = rawReceiptDest.split("/");
-  const stack: string[] = [];
-  for (const seg of rawSegments) {
-    if (seg === "" || seg === ".") {
-      continue;
-    }
-    if (seg === "..") {
-      const cur = stack.length === 0 ? "/" : `/${stack.join("/")}`;
-      try {
-        if (fs.lstatSync(cur).isSymbolicLink()) {
-          throw new TideError(
-            "REPOSITORY_SYMLINKED",
-            `--receipt-file traverses symlink before '..': ${cur}`,
-          );
-        }
-      } catch (err) {
-        if (err instanceof TideError) throw err;
-      }
-      if (stack.length > 0) stack.pop();
-      continue;
-    }
-    stack.push(seg);
-  }
-
-  if (stack.length === 0) {
-    throw new TideError("INVALID_USAGE", `Invalid --receipt-file path: ${rawReceiptDest}`);
-  }
-
-  const fileName = stack[stack.length - 1]!;
-  const dirSegments = stack.slice(0, -1);
-
-  // Determine the safe anchor depth above which OS/parent symlinks (like /tmp -> /private/tmp or symlink-parent above repo) are permitted.
-  let checkStartIdx = 1;
-  for (let i = 1; i <= dirSegments.length; i++) {
-    const prefix = `/${dirSegments.slice(0, i).join("/")}`;
-    if (OS_ROOT_SYMLINKS.has(prefix)) {
-      checkStartIdx = Math.max(checkStartIdx, i + 1);
-      continue;
-    }
-    try {
-      const st = fs.lstatSync(prefix);
-      if (!st.isSymbolicLink()) {
-        const rp = safeRealpath(prefix);
-        if (rp === canonicalRoot || rp === gitDirAbs) {
-          // Everything at and below canonicalRoot / gitDirAbs MUST be checked via lstatSync
-          checkStartIdx = i;
-          break;
-        }
-      } else {
-        // If a symlink sits strictly above canonicalRoot (i.e. canonicalRoot is inside safeRealpath(prefix)), allow parent symlink
-        const rp = safeRealpath(prefix);
-        if (canonicalRoot.startsWith(`${rp}/`) || gitDirAbs.startsWith(`${rp}/`)) {
-          checkStartIdx = i + 1;
-          continue;
-        }
-      }
-    } catch {
-      break;
-    }
-  }
-
-  // Walk from checkStartIdx..dirSegments.length with lstatSync, creating missing directories with 0700.
-  for (let i = 1; i <= dirSegments.length; i++) {
-    const curDir = `/${dirSegments.slice(0, i).join("/")}`;
-    let st: fs.Stats | null = null;
-    try {
-      st = fs.lstatSync(curDir);
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-        st = null;
-      } else {
-        throw new TideError(
-          "RECEIPT_WRITE_FAILED",
-          `Failed to inspect receipt directory ${curDir}: ${(err as Error).message}`,
-        );
-      }
-    }
-
-    if (st !== null) {
-      if (i >= checkStartIdx && st.isSymbolicLink()) {
-        throw new TideError(
-          "REPOSITORY_SYMLINKED",
-          `Symlinked directory forbidden in receipt path: ${curDir}`,
-        );
-      }
-      if (!st.isSymbolicLink() && !st.isDirectory()) {
-        throw new TideError("RECEIPT_WRITE_FAILED", `Non-directory in receipt path: ${curDir}`);
-      }
-    } else {
-      try {
-        fs.mkdirSync(curDir, { mode: 0o700 });
-        fs.chmodSync(curDir, 0o700);
-      } catch (err) {
-        // Handle concurrent directory creation safely while still verifying lstat
-        const afterStat = fs.lstatSync(curDir);
-        if (afterStat.isSymbolicLink() || !afterStat.isDirectory()) {
-          throw new TideError(
-            "RECEIPT_WRITE_FAILED",
-            `Unsafe receipt directory ${curDir}: ${(err as Error).message}`,
-          );
-        }
-      }
-    }
-  }
-
-  const lexParent = dirSegments.length === 0 ? "/" : `/${dirSegments.join("/")}`;
-  const parentLstat = fs.lstatSync(lexParent);
-  if (!OS_ROOT_SYMLINKS.has(lexParent) && parentLstat.isSymbolicLink()) {
-    throw new TideError(
-      "REPOSITORY_SYMLINKED",
-      `Receipt parent directory is a symlink: ${lexParent}`,
-    );
-  }
-  const realParent = safeRealpath(lexParent);
-  const realDest = path.join(realParent, fileName);
-
-  // Refuse writing receipts inside the tracked worktree (outside .git) because that would create an untracked file.
-  const inWorktree =
-    realDest === canonicalRoot || realDest.startsWith(`${canonicalRoot}/`);
-  const inGitDir = realDest === gitDirAbs || realDest.startsWith(`${gitDirAbs}/`);
-  if (inWorktree && !inGitDir) {
-    throw new TideError(
-      "RECEIPT_WRITE_FAILED",
-      `Receipt destination ${rawReceiptDest} lies inside tracked worktree ${canonicalRoot} (must be under <git-path>/tide/receipts/ or outside the repository)`,
-    );
-  }
-
-  // Pre-check target via lstatSync so symlinks fail with REPOSITORY_SYMLINKED and existing files fail with RECEIPT_TARGET_EXISTS.
-  try {
-    const destStat = fs.lstatSync(realDest);
-    if (destStat.isSymbolicLink()) {
-      throw new TideError("REPOSITORY_SYMLINKED", `Receipt target is a symlink: ${rawReceiptDest}`);
-    }
-    throw new TideError(
-      "RECEIPT_TARGET_EXISTS",
-      `Receipt target already exists (no-clobber): ${rawReceiptDest}`,
-    );
-  } catch (err) {
-    if (err instanceof TideError) throw err;
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw new TideError(
-        "RECEIPT_WRITE_FAILED",
-        `Cannot inspect receipt destination ${rawReceiptDest}: ${(err as Error).message}`,
-      );
-    }
-  }
-
-  const tmpPath = path.join(realParent, `.tmp-bulgasari-${process.pid}-${crypto.randomUUID()}.json`);
-  const payloadBuf = Buffer.from(jsonLine, "utf8");
-  let fd: number | null = null;
-  try {
-    fd = fs.openSync(
-      tmpPath,
-      fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL,
-      0o600,
-    );
-    fs.chmodSync(tmpPath, 0o600);
-    fs.writeFileSync(fd, payloadBuf);
-    fs.fsyncSync(fd);
-    fs.closeSync(fd);
-    fd = null;
-
-    try {
-      fs.linkSync(tmpPath, realDest);
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code;
-      if (code === "EEXIST") {
-        throw new TideError(
-          "RECEIPT_TARGET_EXISTS",
-          `Receipt target already exists (no-clobber): ${rawReceiptDest}`,
-        );
-      }
-      throw new TideError(
-        "RECEIPT_WRITE_FAILED",
-        `Failed to publish receipt via hard link to ${rawReceiptDest}: ${(err as Error).message}`,
-      );
-    }
-  } catch (err) {
-    if (err instanceof TideError) throw err;
-    throw new TideError(
-      "RECEIPT_WRITE_FAILED",
-      `Failed to write receipt sidecar ${rawReceiptDest}: ${(err as Error).message}`,
-    );
-  } finally {
-    if (fd !== null) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // Ignore close error
-      }
-    }
-    try {
-      fs.unlinkSync(tmpPath);
-    } catch {
-      // Ignore temp unlink error
-    }
-  }
 }

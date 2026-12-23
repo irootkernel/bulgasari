@@ -1,8 +1,9 @@
 /**
  * Four normative built-in Design DNA archetype token presets (`cockpit-dense`, `consumer-clean`, `editorial-calm`, `game-tactile`).
+ * Pure domain module (zero protocol or browser dependencies).
  */
 
-import { TideError } from "../tide/errors.js";
+import { BulgasariDomainError } from "./errors.js";
 import type { BulgasariTokensV1 } from "./schema.js";
 
 export const BUILTIN_ARCHETYPES = [
@@ -111,8 +112,8 @@ export function isBuiltinArchetypeId(id: string): id is BuiltinArchetypeId {
 
 export function getArchetypePreset(id: string): BulgasariTokensV1 {
   if (!isBuiltinArchetypeId(id)) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
       `Unknown archetype ${JSON.stringify(id)} (expected one of ${BUILTIN_ARCHETYPES.join(", ")})`,
     );
   }

@@ -44,6 +44,8 @@ Epic status is independent of child task status. Completing every child task doe
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
 | TASK-001 | Bootstrap repository environment, canonical 8-role `docs/` tree, and Make-owned `test-e2e-{system,ui}` skeleton | Establish root `AGENTS.md`, `TESTING.md` (`aquarium-test-contract/v2`, `Profile: make`), `.gaori/tester.yaml` (`e2e-system`/`e2e-ui`), `.mulgae/config.yaml` (`artist` enabled), `package.json` (`bun@1.3.14`), `tsconfig.json`, `docs/` 8-role structure, directory `AGENTS.md` guides, and read-only `make test-prepare`. | Completed | — |
+| TASK-013 | Enforce strict inward Clean Architecture layering, modular SRP decomposition, and dynamic CLI subcommand lazy-loading | Isolate pure `src/dna` (`0` Playwright / `0` `TideError` dependencies) via `BulgasariDomainError` + boundary `mapToTideError`, consolidate `playwright-core` adapters in `src/capture`, decompose monolithic `critique`/`tide`/`bundle`/`golden` files (`<= 550` lines), and lazy-load heavy subcommands in `src/cli/main.ts`. | Completed | TASK-012 |
+| TASK-014 | Optimize DOM typography probing, pooled `BrowserContext` variant sweeps, and pre-bundled release packaging | Replace $O(N_{\text{chars}})$ per-character `Range` probing with $O(1)$ box-height / $O(N_{\text{words}})$ word-boundary Hangul measurement, pool `(viewport, theme)` `BrowserContext`s with bounded concurrency, and pre-bundle `<BULGASARI_HOME>/runtime/dist` chunks via `Bun.build` in `make test-deploy`. | In Progress | TASK-013 |
 
 ## EPIC-001: Establish TypeScript/Bun TIDE-CLI Foundation, ~/.root-kernel/bulgasari Home, and Vitest/pytest Harness
 

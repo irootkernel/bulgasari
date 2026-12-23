@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
-import { TideError } from "../tide/errors.js";
+import { BulgasariDomainError } from "./errors.js";
 
 export type TabularNumsPolicy = "mandatory" | "metrics" | "hud" | "optional";
 
@@ -358,8 +358,8 @@ export function validateBulgasariTokensV1(
 export function serializeTokensToYaml(tokens: BulgasariTokensV1): string {
   const check = validateBulgasariTokensV1(tokens);
   if (!check.valid) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "SCHEMA_ERROR",
       `Invalid bulgasari.tokens/v1 payload: ${check.errors.join("; ")}`,
     );
   }
@@ -371,10 +371,10 @@ export function loadTokensFromFileOrDir(targetPath: string): BulgasariTokensV1 {
   try {
     st = fs.lstatSync(targetPath);
   } catch {
-    throw new TideError("INVALID_USAGE", `Tokens path does not exist: ${targetPath}`);
+    throw new BulgasariDomainError("USAGE_ERROR", `Tokens path does not exist: ${targetPath}`);
   }
   if (st.isSymbolicLink()) {
-    throw new TideError("REPOSITORY_SYMLINKED", `Tokens path is a symlink: ${targetPath}`);
+    throw new BulgasariDomainError("SYMLINK_UNSAFE", `Tokens path is a symlink: ${targetPath}`);
   }
 
   let fileToRead = targetPath;
@@ -384,12 +384,12 @@ export function loadTokensFromFileOrDir(targetPath: string): BulgasariTokensV1 {
       .filter((name) => name.endsWith(".yaml") || name.endsWith(".yml") || name.endsWith(".json"))
       .sort();
     if (entries.length === 0) {
-      throw new TideError("INVALID_USAGE", `No token YAML/JSON files found in ${targetPath}`);
+      throw new BulgasariDomainError("USAGE_ERROR", `No token YAML/JSON files found in ${targetPath}`);
     }
     const baseCandidate = entries.find((e) => e.startsWith("base.")) ?? entries[0]!;
     fileToRead = path.join(targetPath, baseCandidate);
     if (fs.lstatSync(fileToRead).isSymbolicLink()) {
-      throw new TideError("REPOSITORY_SYMLINKED", `Token file is a symlink: ${fileToRead}`);
+      throw new BulgasariDomainError("SYMLINK_UNSAFE", `Token file is a symlink: ${fileToRead}`);
     }
   }
 
@@ -398,15 +398,15 @@ export function loadTokensFromFileOrDir(targetPath: string): BulgasariTokensV1 {
   try {
     parsed = fileToRead.endsWith(".json") ? JSON.parse(raw) : YAML.parse(raw);
   } catch (err) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "SCHEMA_ERROR",
       `Failed to parse token file ${fileToRead}: ${(err as Error).message}`,
     );
   }
   const validated = validateBulgasariTokensV1(parsed);
   if (!validated.valid) {
-    throw new TideError(
-      "INVALID_USAGE",
+    throw new BulgasariDomainError(
+      "SCHEMA_ERROR",
       `Invalid token schema in ${fileToRead}: ${validated.errors.join("; ")}`,
     );
   }
