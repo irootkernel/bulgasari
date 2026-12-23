@@ -5,6 +5,11 @@
 
 import path from "node:path";
 import {
+  runExtractStyle,
+  serializeTokensToYaml,
+  validateTokensDirectory,
+} from "../dna/index.js";
+import {
   buildAndReduceReceipt,
   buildTideContract,
   canonicalTarget,
@@ -84,7 +89,7 @@ function writeErrorForMode(
   return exitCode;
 }
 
-function ensureNoExtraOptions(
+export function ensureNoExtraOptions(
   parsed: ParsedCliInvocation,
   allowedOptions: readonly string[],
   opts: {
@@ -146,6 +151,27 @@ function ensureNoExtraOptions(
   }
 }
 
+registerSubcommandHandler("extract-style", async (parsed, ctx, streams) => {
+  ensureNoExtraOptions(parsed, ["--archetype", "--from", "--out"], {
+    allowTarget: true,
+    maxPositionals: 0,
+  });
+  const effectiveCwd = ctx.repoRoot ?? ctx.cwd;
+  const tokens = await runExtractStyle({
+    archetypeId: parsed.options.get("--archetype") ?? null,
+    fromSource: parsed.options.get("--from") ?? null,
+    outPath: parsed.options.get("--out") ?? null,
+    cwd: effectiveCwd,
+    env: ctx.env,
+  });
+  if (parsed.json) {
+    streams.writeStdout(`${JSON.stringify(tokens)}\n`);
+  } else {
+    streams.writeStdout(serializeTokensToYaml(tokens));
+  }
+  return 0;
+});
+
 function handleSyncCoreCommands(
   parsed: ParsedCliInvocation,
   streams: CliStreams,
@@ -191,6 +217,7 @@ function handleSyncCoreCommands(
       rawTarget: parsed.target,
       cwd,
       env,
+      validateTokensDir: validateTokensDirectory,
     });
     if (parsed.json || parsed.contract) {
       streams.writeStdout(`${JSON.stringify(document)}\n`);

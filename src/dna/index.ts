@@ -1,9 +1,9 @@
 /**
- * OKLCH surface/elevation hierarchy, APCA Lc math, concentric radii, and built-in archetype packs (`EPIC-002`).
+ * OKLCH surface/elevation hierarchy, APCA Lc math, concentric radii, Draft 2020-12 `bulgasari.tokens/v1`,
+ * 4 built-in archetype packs, and `extract-style` (`EPIC-002`).
  */
-export const BUILTIN_ARCHETYPES = [
-  "cockpit-dense",
-  "consumer-clean",
-  "editorial-calm",
-  "game-tactile",
-] as const;
+
+export * from "./archetypes.js";
+export * from "./color.js";
+export * from "./extract.js";
+export * from "./schema.js";

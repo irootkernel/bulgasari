@@ -30,8 +30,8 @@ Epic status is independent of child task status. Completing every child task doe
 | --- | --- | --- |
 | EPIC-000 | Independent tasks | In Progress |
 | EPIC-001 | Establish TypeScript/Bun TIDE-CLI foundation, ~/.root-kernel/bulgasari home, and Vitest/pytest harness | Completed |
-| EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | In Progress |
-| EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | Planned |
+| EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | Completed |
+| EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | In Progress |
 | EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | Planned |
 | EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | Planned |
 
@@ -65,7 +65,7 @@ Initialize `bun.lock` (`bun@1.3.14`), build the TypeScript CLI core (`src/cli`, 
 
 ## EPIC-002: Implement Design DNA Extraction (extract-style), OKLCH/Concentric-Radius Schemas, and 4 Built-In Archetypes
 
-**Status:** `Planned`
+**Status:** `Completed`
 
 **Target Release:** `v0.1.0` (Stage 1)
 
@@ -77,8 +77,8 @@ Deliver `src/dna` and `bulgasari extract-style`, including Draft 2020-12 `bulgas
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
-| TASK-005 | Author `bulgasari.tokens/v1` schemas, OKLCH/APCA `0.0.98G-4g` color math, and 4 built-in archetype packs | Implement exact OKLab/OKLCH and APCA `Lc` functions plus `cockpit-dense`, `consumer-clean`, `editorial-calm`, and `game-tactile` presets. | Planned | TASK-004 |
-| TASK-006 | Implement `bulgasari extract-style` DOM/Computed-CSS Design DNA extractor | Extract surface steps, type scales, spacing grids, and concentric radii from local/reference pages into validated `design/tokens/*.yaml`. | Planned | TASK-005 |
+| TASK-005 | Author `bulgasari.tokens/v1` schemas, OKLCH/APCA `0.0.98G-4g` color math, and 4 built-in archetype packs | Implement exact OKLab/OKLCH and APCA `Lc` functions plus `cockpit-dense`, `consumer-clean`, `editorial-calm`, and `game-tactile` presets. | Completed | TASK-004 |
+| TASK-006 | Implement `bulgasari extract-style` DOM/Computed-CSS Design DNA extractor | Extract surface steps, type scales, spacing grids, and concentric radii from local/reference pages into validated `design/tokens/*.yaml`. | Completed | TASK-005 |
 
 ## EPIC-003: Implement Playwright Deterministic Capture and 7-Point Designer X-Ray Aesthetic Critique Engine
 

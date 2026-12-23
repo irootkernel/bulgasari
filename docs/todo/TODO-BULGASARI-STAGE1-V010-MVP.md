@@ -27,8 +27,8 @@ Deliver `bulgasari v0.1.0` (`~/.root-kernel/bulgasari/` packaged TypeScript/Bun 
 - [x] Make-owned Vitest `test-unit` / `test-int` and split `pytest` `test-e2e-system` / `test-e2e-ui` green via `make test`.
 
 ### `EPIC-002` (`TASK-005`–`TASK-006`)
-- [ ] Pure mathematical sRGB -> OKLab -> OKLCH & APCA `0.0.98G-4g` (`Lc`) core + Draft 2020-12 `bulgasari.tokens/v1` validator + 4 built-in archetype YAML packs.
-- [ ] `bulgasari extract-style` extracts surface lightness steps, type scales, spacing grids, and concentric radii from reference pages.
+- [x] Pure mathematical sRGB -> OKLab -> OKLCH & APCA `0.0.98G-4g` (`Lc`) core + Draft 2020-12 `bulgasari.tokens/v1` validator + 4 built-in archetype YAML packs.
+- [x] `bulgasari extract-style` extracts surface lightness steps, type scales, spacing grids, and concentric radii from reference pages.
 
 ### `EPIC-003` (`TASK-007`–`TASK-008`)
 - [ ] 1x-reused headless Playwright runner freezes motion/locale/viewport/theme and hashes browser+font manifests (`ENV_INCONCLUSIVE` when missing).
