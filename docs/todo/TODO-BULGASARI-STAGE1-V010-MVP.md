@@ -31,8 +31,8 @@ Deliver `bulgasari v0.1.0` (`~/.root-kernel/bulgasari/` packaged TypeScript/Bun 
 - [x] `bulgasari extract-style` extracts surface lightness steps, type scales, spacing grids, and concentric radii from reference pages.
 
 ### `EPIC-003` (`TASK-007`–`TASK-008`)
-- [ ] 1x-reused headless Playwright runner freezes motion/locale/viewport/theme and hashes browser+font manifests (`ENV_INCONCLUSIVE` when missing).
-- [ ] `bulgasari critique` detects `XRAY-001`..`007` with exact DOM selectors/coordinates and emits `bulgasari.critique/v1` and `TIDE-2` receipts.
+- [x] 1x-reused headless Playwright runner freezes motion/locale/viewport/theme and hashes browser+font manifests (`ENV_INCONCLUSIVE` when missing).
+- [x] `bulgasari critique` detects `XRAY-001`..`007` with exact DOM selectors/coordinates and emits `bulgasari.critique/v1` and `TIDE-2` receipts.
 
 ### `EPIC-004` (`TASK-009`–`TASK-010`)
 - [ ] `bulgasari variants` and `bulgasari report` generate single-root `index.html` bundles (`./` relative paths only, `<= 25 MB`, zero external requests, zero banned `null`-origin APIs, semantic DOM `id` anchors) verified under `origin === "null"` in `test-e2e-ui`.

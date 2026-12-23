@@ -31,8 +31,8 @@ Epic status is independent of child task status. Completing every child task doe
 | EPIC-000 | Independent tasks | In Progress |
 | EPIC-001 | Establish TypeScript/Bun TIDE-CLI foundation, ~/.root-kernel/bulgasari home, and Vitest/pytest harness | Completed |
 | EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | Completed |
-| EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | In Progress |
-| EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | Planned |
+| EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | Completed |
+| EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | In Progress |
 | EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | Planned |
 
 ## EPIC-000: Independent Tasks
@@ -82,7 +82,7 @@ Deliver `src/dna` and `bulgasari extract-style`, including Draft 2020-12 `bulgas
 
 ## EPIC-003: Implement Playwright Deterministic Capture and 7-Point Designer X-Ray Aesthetic Critique Engine
 
-**Status:** `Planned`
+**Status:** `Completed`
 
 **Target Release:** `v0.1.0` (Stage 1)
 
@@ -94,8 +94,8 @@ Implement `src/capture` (deterministic Playwright viewport/theme/motion-frozen c
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
-| TASK-007 | Build deterministic Playwright capture runner and environment-manifest hash verifier | Freeze viewport, `light`/`dark` scheme, locale, `prefers-reduced-motion: reduce`, and font readiness; emit `blocked` (`ENV_INCONCLUSIVE`) when browser/font prerequisites are missing. | Planned | TASK-004; TASK-006 |
-| TASK-008 | Implement the 7-point Designer X-Ray (`XRAY-001`..`007`) `bulgasari critique` engine and `TIDE-2` receipts | Detect spacing/radius entropy, CTA dominance, APCA `Lc` / dark-mode surface inversion, `1–4px` edge jitter, Hangul typography defects, content-stress overflow, and off-token hex colors. | Planned | TASK-005; TASK-007 |
+| TASK-007 | Build deterministic Playwright capture runner and environment-manifest hash verifier | Freeze viewport, `light`/`dark` scheme, locale, `prefers-reduced-motion: reduce`, and font readiness; emit `blocked` (`ENV_INCONCLUSIVE`) when browser/font prerequisites are missing. | Completed | TASK-004; TASK-006 |
+| TASK-008 | Implement the 7-point Designer X-Ray (`XRAY-001`..`007`) `bulgasari critique` engine and `TIDE-2` receipts | Detect spacing/radius entropy, CTA dominance, APCA `Lc` / dark-mode surface inversion, `1–4px` edge jitter, Hangul typography defects, content-stress overflow, and off-token hex colors. | Completed | TASK-005; TASK-007 |
 
 ## EPIC-004: Implement Multi-Variant Studio, Haeryong viewer-protocol Root-index.html Bundles, and Immutable Golden TIDE-2 Receipts
 

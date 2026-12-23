@@ -4,6 +4,8 @@
  */
 
 import path from "node:path";
+import { runCaptureCommand } from "../capture/index.js";
+import { formatCritiqueHumanReport, runCritiqueCommand } from "../critique/index.js";
 import {
   runExtractStyle,
   serializeTokensToYaml,
@@ -170,6 +172,104 @@ registerSubcommandHandler("extract-style", async (parsed, ctx, streams) => {
     streams.writeStdout(serializeTokensToYaml(tokens));
   }
   return 0;
+});
+
+registerSubcommandHandler("capture", async (parsed, ctx) => {
+  ensureNoExtraOptions(
+    parsed,
+    ["--spec", "--html", "--target-url", "--out-dir", "--viewport", "--theme"],
+    {
+      allowTarget: true,
+      allowReceipt: true,
+      maxPositionals: 0,
+    },
+  );
+  const outDir = parsed.options.get("--out-dir");
+  if (!outDir) {
+    throw new TideError("INVALID_USAGE", "bulgasari capture requires --out-dir <dir>");
+  }
+
+  const manifest = await runCaptureCommand({
+    specPath: parsed.options.get("--spec") ?? null,
+    htmlPath: parsed.options.get("--html") ?? null,
+    targetUrl: parsed.options.get("--target-url") ?? null,
+    outDir,
+    viewportOpt: parsed.options.get("--viewport") ?? null,
+    themeOpt: parsed.options.get("--theme") ?? null,
+    cwd: ctx.cwd,
+    repoRoot: ctx.repoRoot,
+    receiptRequested: ctx.receiptRequested,
+    env: ctx.env,
+  });
+
+  const nativeOut = parsed.json
+    ? `${JSON.stringify(manifest)}\n`
+    : manifest.verdict === "pass"
+      ? `bulgasari capture: captured ${manifest.captures.length} target(s) into ${manifest.out_dir}\n`
+      : `bulgasari capture: BLOCKED (${manifest.reason_code}) — ${manifest.message ?? ""}\n`;
+
+  const summary =
+    manifest.verdict === "blocked"
+      ? manifest.message ?? "ENV_INCONCLUSIVE: capture prerequisites unavailable"
+      : `Captured ${manifest.captures.length} deterministic UI frame(s)`;
+
+  return {
+    operation: "capture",
+    verdict: manifest.verdict,
+    counts: {
+      blocking: 0,
+      warnings: 0,
+      total_checked: manifest.captures.length,
+    },
+    summary,
+    artifact_ref: manifest.out_dir,
+    nativeOutput: nativeOut,
+    exitCode: manifest.verdict === "pass" ? 0 : 1,
+  };
+});
+
+registerSubcommandHandler("critique", async (parsed, ctx) => {
+  ensureNoExtraOptions(
+    parsed,
+    ["--html", "--target-url", "--capture", "--tokens", "--viewport", "--theme"],
+    {
+      allowTarget: true,
+      allowReceipt: true,
+      allowStrict: true,
+      maxPositionals: 0,
+    },
+  );
+
+  const report = await runCritiqueCommand({
+    htmlPath: parsed.options.get("--html") ?? null,
+    targetUrl: parsed.options.get("--target-url") ?? null,
+    captureDir: parsed.options.get("--capture") ?? null,
+    tokensPath: parsed.options.get("--tokens") ?? null,
+    viewportOpt: parsed.options.get("--viewport") ?? null,
+    themeOpt: parsed.options.get("--theme") ?? null,
+    strict: parsed.strict,
+    cwd: ctx.cwd,
+    repoRoot: ctx.repoRoot,
+    env: ctx.env,
+  });
+
+  const nativeOut = parsed.json
+    ? `${JSON.stringify(report)}\n`
+    : formatCritiqueHumanReport(report);
+
+  const summary =
+    report.verdict === "blocked"
+      ? report.message ?? "ENV_INCONCLUSIVE: critique prerequisites unavailable"
+      : `Designer X-Ray ${report.verdict}: ${report.counts.blocking} blocking, ${report.counts.warnings} warnings`;
+
+  return {
+    operation: "critique",
+    verdict: report.verdict,
+    counts: report.counts,
+    summary,
+    nativeOutput: nativeOut,
+    exitCode: report.verdict === "pass" ? 0 : 1,
+  };
 });
 
 function handleSyncCoreCommands(
