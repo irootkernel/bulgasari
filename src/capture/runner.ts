@@ -139,8 +139,12 @@ export async function capturePageScene(
 
   let ownedBrowser: Browser | null = null;
   let browser: Browser;
+  const isSingleProcShared = Boolean(
+    options.sharedBrowser &&
+      (options.sharedBrowser as unknown as { __singleProcess?: boolean }).__singleProcess,
+  );
   try {
-    if (options.sharedBrowser) {
+    if (options.sharedBrowser && options.sharedBrowser.isConnected() && !isSingleProcShared) {
       browser = options.sharedBrowser;
     } else {
       ownedBrowser = await launchDeterministicChromium(env);

@@ -4,6 +4,11 @@
  */
 
 import path from "node:path";
+import {
+  parseMaxBundleBytes,
+  runReportBundle,
+  runVariantsStudio,
+} from "../bundle/index.js";
 import { runCaptureCommand } from "../capture/index.js";
 import { formatCritiqueHumanReport, runCritiqueCommand } from "../critique/index.js";
 import {
@@ -11,6 +16,7 @@ import {
   serializeTokensToYaml,
   validateTokensDirectory,
 } from "../dna/index.js";
+import { runGoldenCompare, runGoldenPropose } from "../golden/index.js";
 import {
   buildAndReduceReceipt,
   buildTideContract,
@@ -270,6 +276,151 @@ registerSubcommandHandler("critique", async (parsed, ctx) => {
     nativeOutput: nativeOut,
     exitCode: report.verdict === "pass" ? 0 : 1,
   };
+});
+
+registerSubcommandHandler("variants", async (parsed, ctx, streams) => {
+  ensureNoExtraOptions(parsed, ["--spec", "--bundle-dir", "--max-bundle-bytes"], {
+    allowTarget: true,
+    maxPositionals: 0,
+  });
+  const specPath = parsed.options.get("--spec");
+  const bundleDir = parsed.options.get("--bundle-dir");
+  if (!specPath || !bundleDir) {
+    throw new TideError(
+      "INVALID_USAGE",
+      "bulgasari variants requires --spec <variants.yaml> and --bundle-dir <dir>",
+    );
+  }
+  const maxBundleBytes = parseMaxBundleBytes(parsed.options.get("--max-bundle-bytes"));
+
+  const doc = await runVariantsStudio({
+    specPath,
+    bundleDir,
+    maxBundleBytes,
+    cwd: ctx.cwd,
+    repoRoot: ctx.repoRoot,
+    env: ctx.env,
+  });
+
+  if (parsed.json) {
+    streams.writeStdout(`${JSON.stringify(doc)}\n`);
+  } else {
+    streams.writeStdout(
+      `bulgasari variants: compiled ${doc.cells.length} frames across ${doc.variants.length} variants into ${doc.bundle_dir}/index.html (${doc.total_bytes} bytes)\n`,
+    );
+  }
+  return 0;
+});
+
+registerSubcommandHandler("golden", async (parsed, ctx, streams) => {
+  const sub = parsed.positionals[0];
+  if (!sub || (sub !== "compare" && sub !== "propose")) {
+    throw new TideError(
+      "INVALID_USAGE",
+      `bulgasari golden requires 'compare' or 'propose' subcommand (got ${JSON.stringify(sub ?? "")})`,
+    );
+  }
+
+  if (sub === "compare") {
+    ensureNoExtraOptions(parsed, ["--spec", "--threshold"], {
+      allowTarget: true,
+      allowReceipt: true,
+      maxPositionals: 1,
+    });
+
+    const res = await runGoldenCompare({
+      specPath: parsed.options.get("--spec") ?? null,
+      thresholdOpt: parsed.options.get("--threshold") ?? null,
+      cwd: ctx.cwd,
+      repoRoot: ctx.repoRoot,
+      env: ctx.env,
+    });
+
+    const nativeOut = parsed.json
+      ? `${JSON.stringify(res)}\n`
+      : `bulgasari golden compare: ${res.verdict.toUpperCase()} — ${res.message}\n`;
+
+    return {
+      operation: "golden-compare",
+      verdict: res.verdict,
+      counts: res.counts,
+      summary: res.message,
+      nativeOutput: nativeOut,
+      exitCode: res.verdict === "pass" ? 0 : 1,
+    };
+  }
+
+  // `bulgasari golden propose`
+  ensureNoExtraOptions(
+    parsed,
+    ["--spec", "--html", "--target-url", "--out-dir", "--viewport", "--theme"],
+    {
+      allowTarget: true,
+      allowReceipt: false,
+      maxPositionals: 1,
+    },
+  );
+  const outDir = parsed.options.get("--out-dir");
+  if (!outDir) {
+    throw new TideError(
+      "INVALID_USAGE",
+      "bulgasari golden propose requires --out-dir <proposal-staging-dir>",
+    );
+  }
+
+  const doc = await runGoldenPropose({
+    specPath: parsed.options.get("--spec") ?? null,
+    htmlPath: parsed.options.get("--html") ?? null,
+    targetUrl: parsed.options.get("--target-url") ?? null,
+    outDir,
+    viewportOpt: parsed.options.get("--viewport") ?? null,
+    themeOpt: parsed.options.get("--theme") ?? null,
+    cwd: ctx.cwd,
+    repoRoot: ctx.repoRoot,
+    env: ctx.env,
+  });
+
+  if (parsed.json) {
+    streams.writeStdout(`${JSON.stringify(doc)}\n`);
+  } else {
+    streams.writeStdout(
+      `bulgasari golden propose: staged ${doc.proposals.length} candidate(s) in ${doc.out_dir} (promote only with Master's ${doc.required_commit_trailer} commit trailer)\n`,
+    );
+  }
+  return 0;
+});
+
+registerSubcommandHandler("report", async (parsed, ctx, streams) => {
+  ensureNoExtraOptions(parsed, ["--from", "--bundle-dir", "--max-bundle-bytes"], {
+    allowTarget: true,
+    maxPositionals: 0,
+  });
+  const fromJsonPath = parsed.options.get("--from");
+  const bundleDir = parsed.options.get("--bundle-dir");
+  if (!fromJsonPath || !bundleDir) {
+    throw new TideError(
+      "INVALID_USAGE",
+      "bulgasari report requires --from <critique-or-golden.json> and --bundle-dir <dir>",
+    );
+  }
+  const maxBundleBytes = parseMaxBundleBytes(parsed.options.get("--max-bundle-bytes"));
+
+  const doc = await runReportBundle({
+    fromJsonPath,
+    bundleDir,
+    maxBundleBytes,
+    cwd: ctx.cwd,
+    repoRoot: ctx.repoRoot,
+  });
+
+  if (parsed.json) {
+    streams.writeStdout(`${JSON.stringify(doc)}\n`);
+  } else {
+    streams.writeStdout(
+      `bulgasari report: compiled Haeryong result_report bundle into ${doc.bundle_dir}/index.html (${doc.total_bytes} bytes)\n`,
+    );
+  }
+  return 0;
 });
 
 function handleSyncCoreCommands(

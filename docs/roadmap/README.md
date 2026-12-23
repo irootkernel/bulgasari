@@ -32,8 +32,8 @@ Epic status is independent of child task status. Completing every child task doe
 | EPIC-001 | Establish TypeScript/Bun TIDE-CLI foundation, ~/.root-kernel/bulgasari home, and Vitest/pytest harness | Completed |
 | EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | Completed |
 | EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | Completed |
-| EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | In Progress |
-| EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | Planned |
+| EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | Completed |
+| EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | In Progress |
 
 ## EPIC-000: Independent Tasks
 
@@ -99,7 +99,7 @@ Implement `src/capture` (deterministic Playwright viewport/theme/motion-frozen c
 
 ## EPIC-004: Implement Multi-Variant Studio, Haeryong viewer-protocol Root-index.html Bundles, and Immutable Golden TIDE-2 Receipts
 
-**Status:** `Planned`
+**Status:** `Completed`
 
 **Target Release:** `v0.1.0` (Stage 1)
 
@@ -111,8 +111,8 @@ Deliver `bulgasari variants`, `bulgasari golden <compare|propose>`, and `bulgasa
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
-| TASK-009 | Implement `bulgasari variants` matrix studio and `Haeryong viewer-protocol` (`W1`/`N1`) root-`index.html` bundler | Capture `viewport × theme × 5 UI states` across 2–4 variants and emit `origin === "null"`-safe `#variant=` bundles (`./` relative paths only, `<= 25 MB`, zero external requests, zero Web Storage/Workers). | Planned | TASK-007; TASK-008 |
-| TASK-010 | Implement `bulgasari golden compare/propose` and `bulgasari report` Before/After bundle + `TIDE-2` receipts | Build `pixelmatch`/geometry Golden verification (`GOLDEN_MISSING` `blocked` handling), non-overwriting `golden propose` staging, and Before/After `Haeryong` `result_report` bundles. | Planned | TASK-009 |
+| TASK-009 | Implement `bulgasari variants` matrix studio and `Haeryong viewer-protocol` (`W1`/`N1`) root-`index.html` bundler | Capture `viewport × theme × 5 UI states` across 2–4 variants and emit `origin === "null"`-safe `#variant=` bundles (`./` relative paths only, `<= 25 MB`, zero external requests, zero Web Storage/Workers). | Completed | TASK-007; TASK-008 |
+| TASK-010 | Implement `bulgasari golden compare/propose` and `bulgasari report` Before/After bundle + `TIDE-2` receipts | Build `pixelmatch`/geometry Golden verification (`GOLDEN_MISSING` `blocked` handling), non-overwriting `golden propose` staging, and Before/After `Haeryong` `result_report` bundles. | Completed | TASK-009 |
 
 ## EPIC-005: Finalize Paired use-bulgasari Skill, Stage 1 Deploy Corpus, and v0.1.0 Release Readiness
 

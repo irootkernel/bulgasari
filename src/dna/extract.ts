@@ -388,10 +388,12 @@ export async function launchDeterministicChromium(
       msg.includes("Permission denied (1100)") ||
       msg.includes("TargetClosedError")
     ) {
-      return await chromium.launch({
+      const browser = await chromium.launch({
         ...baseOpts,
         args: ["--single-process", "--no-zygote", "--no-sandbox", "--disable-gpu"],
       });
+      (browser as unknown as { __singleProcess?: boolean }).__singleProcess = true;
+      return browser;
     }
     throw err;
   }

@@ -35,8 +35,8 @@ Deliver `bulgasari v0.1.0` (`~/.root-kernel/bulgasari/` packaged TypeScript/Bun 
 - [x] `bulgasari critique` detects `XRAY-001`..`007` with exact DOM selectors/coordinates and emits `bulgasari.critique/v1` and `TIDE-2` receipts.
 
 ### `EPIC-004` (`TASK-009`–`TASK-010`)
-- [ ] `bulgasari variants` and `bulgasari report` generate single-root `index.html` bundles (`./` relative paths only, `<= 25 MB`, zero external requests, zero banned `null`-origin APIs, semantic DOM `id` anchors) verified under `origin === "null"` in `test-e2e-ui`.
-- [ ] `bulgasari golden compare` and `golden propose` enforce `Concept Frame != Golden` without overwriting `design/**/goldens/*.png`.
+- [x] `bulgasari variants` and `bulgasari report` generate single-root `index.html` bundles (`./` relative paths only, `<= 25 MB`, zero external requests, zero banned `null`-origin APIs, semantic DOM `id` anchors) verified under `origin === "null"` in `test-e2e-ui`.
+- [x] `bulgasari golden compare` and `golden propose` enforce `Concept Frame != Golden` without overwriting `design/**/goldens/*.png`.
 
 ### `EPIC-005` (`TASK-011`–`TASK-012`)
 - [ ] `skills/use-bulgasari` (`< 10,000` B `SKILL.md`) passes standalone link containment and `tide-tree-sha256/v1` parity; `~/.root-kernel/bulgasari/` archive passes `TMPDIR=/tmp tide check <launcher> --cli --source-root . --expect-worktree-clean --expect-receipt-cmd golden compare`, `make test`, and `make test-deploy`.
