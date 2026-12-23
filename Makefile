@@ -79,7 +79,9 @@ test-e2e-ui:
 	fi
 
 test-deploy:
-	@echo "not applicable: bulgasari v0.1.0 bootstrap has no heavy multi-viewport Playwright matrix, tide check, or Stage 3 Flutter parity deploy suites enrolled yet (see TESTING.md)"
+	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "error: bun is unavailable; prepare mise bun toolchain before running test-deploy" >&2; exit 2; }
+	@test -d node_modules || { echo "error: node_modules is unprepared; run authorized bun install before test-deploy" >&2; exit 2; }
+	$(PYTHON) -I -B scripts/run_deploy_gate.py
 
 fmt:
 	@if command -v "$(RUFF)" >/dev/null 2>&1; then "$(RUFF)" format scripts tests; fi

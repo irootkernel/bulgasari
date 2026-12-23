@@ -33,7 +33,7 @@ Epic status is independent of child task status. Completing every child task doe
 | EPIC-002 | Implement Design DNA extraction (extract-style), OKLCH/concentric-radius schemas, and 4 built-in archetypes | Completed |
 | EPIC-003 | Implement Playwright deterministic capture and 7-point Designer X-Ray aesthetic critique engine | Completed |
 | EPIC-004 | Implement multi-variant studio, Haeryong viewer-protocol root-index.html bundles, and immutable Golden TIDE-2 receipts | Completed |
-| EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | In Progress |
+| EPIC-005 | Finalize paired use-bulgasari skill, Stage 1 deploy corpus, and v0.1.0 release readiness | Completed |
 
 ## EPIC-000: Independent Tasks
 
@@ -116,7 +116,7 @@ Deliver `bulgasari variants`, `bulgasari golden <compare|propose>`, and `bulgasa
 
 ## EPIC-005: Finalize Paired use-bulgasari Skill, Stage 1 Deploy Corpus, and v0.1.0 Release Readiness
 
-**Status:** `Planned`
+**Status:** `Completed`
 
 **Target Release:** `v0.1.0` (Stage 1)
 
@@ -128,5 +128,5 @@ Finalize `skills/use-bulgasari/`, package the self-contained `~/.root-kernel/bul
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
-| TASK-011 | Finalize `skills/use-bulgasari`, `~/.root-kernel/bulgasari/` archive packager, and `make test-deploy` `tide check` gates | Reconcile `SKILL.md` (`< 10,000` B) and `references/*.md`, verify `tide-tree-sha256/v1` parity, and enroll full multi-viewport Playwright matrix + `TMPDIR=/tmp tide check ./bin/bulgasari --cli --source-root . --expect-worktree-clean --expect-receipt-cmd golden compare` in `make test-deploy`. | Planned | TASK-010 |
-| TASK-012 | Reconcile `CHANGELOG.md`, bilingual READMEs, and verify `v0.1.0` sealed-archive release gates | Pass `make test` and `make test-deploy` against `BULGASARI_TEST_INSTALLED_BINARY` from an isolated `BULGASARI_HOME` and prepare `v0.1.0` release candidate handoff. | Planned | TASK-011 |
+| TASK-011 | Finalize `skills/use-bulgasari`, `~/.root-kernel/bulgasari/` archive packager, and `make test-deploy` `tide check` gates | Reconcile `SKILL.md` (`< 10,000` B) and `references/*.md`, verify `tide-tree-sha256/v1` parity, and enroll full multi-viewport Playwright matrix + `TMPDIR=/tmp tide check ./bin/bulgasari --cli --source-root . --expect-worktree-clean --expect-receipt-cmd golden compare` in `make test-deploy`. | Completed | TASK-010 |
+| TASK-012 | Reconcile `CHANGELOG.md`, bilingual READMEs, and verify `v0.1.0` sealed-archive release gates | Pass `make test` and `make test-deploy` against `BULGASARI_TEST_INSTALLED_BINARY` from an isolated `BULGASARI_HOME` and prepare `v0.1.0` release candidate handoff. | Completed | TASK-011 |

@@ -2,9 +2,9 @@
 
 This directory owns the **AS-IS** maintainer-facing specifications for Bulgasari's Aquarium TO-BE (`First Impact` `v0.2.0`) & `TIDE v1.0` contracts, deterministic OKLCH/APCA Design DNA & 7-point Designer X-Ray critique equations, `Haeryong viewer-protocol` (`W1`/`N1`) visual bundles, and immutable Golden / Web-to-Flutter Parity contracts.
 
-## Bootstrap Status Note
+## Stage 1 Status Note
 
-At initial repository bootstrap (`v0.1.0 - Unreleased`), only the walking-skeleton TypeScript source layout (`src/`), root `Makefile` verification harness, and paired skill structure (`skills/use-bulgasari/`) are materialized; full Stage 1 (`v0.1.0`) subcommands are scheduled in [`docs/roadmap/README.md`](../roadmap/README.md) (`EPIC-001`–`EPIC-005`) and frozen here as self-contained authoritative contracts for blind-room `v0.1.0` delivery, while Stage 2 (`storyboard`/`replay`) and Stage 3 (`dart/bulgasari_flutter` `parity`) remain explicit roadmap candidates in [`docs/todo/README.md`](../todo/README.md).
+Stage 1 (`v0.1.0`) subcommands (`version`, `doctor`, `clean`, `extract-style`, `variants`, `critique`, `capture`, `golden compare|propose`, `report`), TypeScript modules (`src/`), paired skill (`skills/use-bulgasari/`), and root `Makefile` (`test` + `test-deploy`) gates are implemented and verified under `EPIC-001`–`EPIC-005` in [`docs/roadmap/README.md`](../roadmap/README.md), while Stage 2 (`storyboard`/`replay`) and Stage 3 (`dart/bulgasari_flutter` `parity`) remain explicit roadmap candidates in [`docs/todo/README.md`](../todo/README.md).
 
 ## Detailed Specifications
 

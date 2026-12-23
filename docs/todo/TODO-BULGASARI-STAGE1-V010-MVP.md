@@ -39,4 +39,4 @@ Deliver `bulgasari v0.1.0` (`~/.root-kernel/bulgasari/` packaged TypeScript/Bun 
 - [x] `bulgasari golden compare` and `golden propose` enforce `Concept Frame != Golden` without overwriting `design/**/goldens/*.png`.
 
 ### `EPIC-005` (`TASK-011`–`TASK-012`)
-- [ ] `skills/use-bulgasari` (`< 10,000` B `SKILL.md`) passes standalone link containment and `tide-tree-sha256/v1` parity; `~/.root-kernel/bulgasari/` archive passes `TMPDIR=/tmp tide check <launcher> --cli --source-root . --expect-worktree-clean --expect-receipt-cmd golden compare`, `make test`, and `make test-deploy`.
+- [x] `skills/use-bulgasari` (`< 10,000` B `SKILL.md`) passes standalone link containment and `tide-tree-sha256/v1` parity; `~/.root-kernel/bulgasari/` archive passes `TMPDIR=/tmp tide check <launcher> --cli --source-root . --expect-worktree-clean --expect-receipt-cmd golden compare`, `make test`, and `make test-deploy`.
