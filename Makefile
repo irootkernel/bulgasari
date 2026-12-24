@@ -16,6 +16,11 @@ endif
 
 override BUN := bun
 
+ifneq ($(wildcard $(CURDIR)/.playwright),)
+PLAYWRIGHT_BROWSERS_PATH ?= $(CURDIR)/.playwright
+export PLAYWRIGHT_BROWSERS_PATH
+endif
+
 export MISE_AUTO_INSTALL := 0
 export MISE_EXEC_AUTO_INSTALL := 0
 export NPM_CONFIG_OFFLINE := true

@@ -26,6 +26,9 @@ def ensure_local_launcher(repo_root: Path) -> Path:
         "set -euo pipefail\n"
         'SCRIPT_PATH="${0:A}"\n'
         'REPO_ROOT="${SCRIPT_PATH:h:h}"\n'
+        'if [[ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" && -d "$REPO_ROOT/.playwright" ]]; then\n'
+        '  export PLAYWRIGHT_BROWSERS_PATH="$REPO_ROOT/.playwright"\n'
+        "fi\n"
         'exec bun "$REPO_ROOT/src/cli/main.ts" "$@"\n'
     )
     if not launcher.is_file() or launcher.read_text(encoding="utf-8") != content:

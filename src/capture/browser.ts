@@ -1,14 +1,176 @@
 /**
  * Playwright Chromium infrastructure adapter (`src/capture/browser.ts`):
  * - Sole owner of `playwright-core` browser lifecycle (`launchDeterministicChromium`, `closeBrowserSafely`)
+ * - Deterministic multi-tier Chromium executable discovery (explicit env -> PLAYWRIGHT_BROWSERS_PATH ->
+ *   BULGASARI_HOME/browsers -> repo-local .playwright -> user ms-playwright cache -> system Chromium/Chrome)
  * - Race-safe pooled `(viewport, theme)` `BrowserContext` reuse & bounded concurrency scheduler
  */
 
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { type Browser, type BrowserContext, chromium } from "playwright-core";
 import type { ViewportSpec } from "./types.js";
 
 const SINGLE_PROCESS_TAG = Symbol.for("bulgasari.singleProcessBrowser");
+
+const HEADLESS_SHELL_REL_PATHS = [
+  ["chrome-headless-shell-mac-arm64", "chrome-headless-shell"],
+  ["chrome-headless-shell-mac-x64", "chrome-headless-shell"],
+  ["chrome-headless-shell-linux64", "chrome-headless-shell"],
+  ["chrome-linux", "headless_shell"],
+] as const;
+
+const FULL_CHROMIUM_REL_PATHS = [
+  [
+    "chrome-mac-arm64",
+    "Google Chrome for Testing.app",
+    "Contents",
+    "MacOS",
+    "Google Chrome for Testing",
+  ],
+  [
+    "chrome-mac-x64",
+    "Google Chrome for Testing.app",
+    "Contents",
+    "MacOS",
+    "Google Chrome for Testing",
+  ],
+  ["chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium"],
+  ["chrome-linux", "chrome"],
+  ["chrome-linux64", "chrome"],
+] as const;
+
+const SYSTEM_CHROMIUM_CANDIDATES =
+  process.platform === "darwin"
+    ? [
+        "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      ]
+    : ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"];
+
+function isExecutableFile(filePath: string): boolean {
+  try {
+    const st = fs.statSync(filePath);
+    if (!st.isFile()) return false;
+    fs.accessSync(filePath, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function findChromiumBinaryInPlaywrightRoot(rootDir: string): string | null {
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(rootDir);
+  } catch {
+    return null;
+  }
+
+  const headlessShellDirs = entries
+    .filter((e) => e.startsWith("chromium_headless_shell-"))
+    .sort()
+    .reverse();
+  for (const dirName of headlessShellDirs) {
+    for (const relSegs of HEADLESS_SHELL_REL_PATHS) {
+      const candidate = path.join(rootDir, dirName, ...relSegs);
+      if (isExecutableFile(candidate)) {
+        return candidate;
+      }
+    }
+  }
+
+  const chromiumDirs = entries
+    .filter((e) => e.startsWith("chromium-"))
+    .sort()
+    .reverse();
+  for (const dirName of chromiumDirs) {
+    for (const relSegs of FULL_CHROMIUM_REL_PATHS) {
+      const candidate = path.join(rootDir, dirName, ...relSegs);
+      if (isExecutableFile(candidate)) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
+function collectAncestorPlaywrightDirs(startDir: string): string[] {
+  const found: string[] = [];
+  let cur = path.resolve(startDir);
+  for (let depth = 0; depth < 6; depth++) {
+    found.push(path.join(cur, ".playwright"));
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return found;
+}
+
+export function resolveChromiumExecutablePath(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const explicit = env.BULGASARI_CHROMIUM_EXECUTABLE_PATH?.trim();
+  if (explicit) {
+    if (explicit === "__missing__") {
+      throw new Error("ENV_INCONCLUSIVE: Playwright Chromium intentionally unavailable");
+    }
+    if (isExecutableFile(explicit)) {
+      return explicit;
+    }
+    throw new Error(`ENV_INCONCLUSIVE: Configured Chromium executable missing at ${explicit}`);
+  }
+
+  const cacheRoots: string[] = [];
+  const pwEnv = env.PLAYWRIGHT_BROWSERS_PATH?.trim();
+  if (pwEnv && pwEnv !== "0") {
+    cacheRoots.push(path.resolve(pwEnv));
+  }
+
+  const homeDir = env.HOME?.trim() || os.homedir();
+  const bulgasariHome =
+    env.BULGASARI_HOME?.trim() ||
+    (env.ROOT_KERNEL_HOME?.trim()
+      ? path.join(env.ROOT_KERNEL_HOME.trim(), "bulgasari")
+      : path.join(homeDir, ".root-kernel", "bulgasari"));
+  cacheRoots.push(path.join(bulgasariHome, "browsers"));
+
+  try {
+    const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+    cacheRoots.push(...collectAncestorPlaywrightDirs(moduleDir));
+  } catch {
+    // Ignore non-file import.meta.url
+  }
+  cacheRoots.push(...collectAncestorPlaywrightDirs(process.cwd()));
+
+  if (process.platform === "darwin") {
+    cacheRoots.push(path.join(homeDir, "Library", "Caches", "ms-playwright"));
+  } else {
+    cacheRoots.push(path.join(homeDir, ".cache", "ms-playwright"));
+  }
+
+  const seenRoots = new Set<string>();
+  for (const root of cacheRoots) {
+    if (seenRoots.has(root)) continue;
+    seenRoots.add(root);
+    const bin = findChromiumBinaryInPlaywrightRoot(root);
+    if (bin) {
+      return bin;
+    }
+  }
+
+  for (const sysBin of SYSTEM_CHROMIUM_CANDIDATES) {
+    if (isExecutableFile(sysBin)) {
+      return sysBin;
+    }
+  }
+
+  return null;
+}
 
 export function isSingleProcessBrowser(browser: Browser): boolean {
   return Boolean((browser as unknown as Record<symbol, boolean>)[SINGLE_PROCESS_TAG]);
@@ -17,12 +179,9 @@ export function isSingleProcessBrowser(browser: Browser): boolean {
 export async function launchDeterministicChromium(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Browser> {
-  if (env.BULGASARI_CHROMIUM_EXECUTABLE_PATH === "__missing__") {
-    throw new Error("ENV_INCONCLUSIVE: Playwright Chromium intentionally unavailable");
-  }
-  const explicitPath = env.BULGASARI_CHROMIUM_EXECUTABLE_PATH?.trim();
-  const baseOpts = explicitPath
-    ? { headless: true, executablePath: explicitPath }
+  const resolvedExec = resolveChromiumExecutablePath(env);
+  const baseOpts = resolvedExec
+    ? { headless: true, executablePath: resolvedExec }
     : { headless: true };
   try {
     return await chromium.launch(baseOpts);

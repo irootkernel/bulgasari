@@ -5,6 +5,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { canonicalTarget, resolveBulgasariHome } from "./paths.js";
 
 export type DoctorCheckStatus = "pass" | "warn" | "fail" | "skip";
@@ -31,6 +32,27 @@ export interface TideDoctorDocument {
   readonly checks: readonly TideDoctorCheck[];
 }
 
+const SYSTEM_CHROMIUM_CANDIDATES =
+  process.platform === "darwin"
+    ? [
+        "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      ]
+    : ["/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome"];
+
+function collectAncestorPlaywrightDirs(startDir: string): string[] {
+  const found: string[] = [];
+  let cur = path.resolve(startDir);
+  for (let depth = 0; depth < 6; depth++) {
+    found.push(path.join(cur, ".playwright"));
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    cur = parent;
+  }
+  return found;
+}
+
 export function detectPlaywrightChromiumExecutable(
   env: NodeJS.ProcessEnv = process.env,
 ): { found: boolean; detail: string } {
@@ -54,16 +76,30 @@ export function detectPlaywrightChromiumExecutable(
   const candidateRoots: string[] = [];
   if (env.PLAYWRIGHT_BROWSERS_PATH?.trim() && env.PLAYWRIGHT_BROWSERS_PATH.trim() !== "0") {
     candidateRoots.push(path.resolve(env.PLAYWRIGHT_BROWSERS_PATH.trim()));
-  } else {
-    const homeDir = env.HOME?.trim() || os.homedir();
-    if (process.platform === "darwin") {
-      candidateRoots.push(path.join(homeDir, "Library", "Caches", "ms-playwright"));
-    } else {
-      candidateRoots.push(path.join(homeDir, ".cache", "ms-playwright"));
-    }
   }
 
+  const bulgasariHome = resolveBulgasariHome(env);
+  candidateRoots.push(path.join(bulgasariHome, "browsers"));
+
+  try {
+    const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+    candidateRoots.push(...collectAncestorPlaywrightDirs(moduleDir));
+  } catch {
+    // Ignore non-file URL
+  }
+  candidateRoots.push(...collectAncestorPlaywrightDirs(process.cwd()));
+
+  const homeDir = env.HOME?.trim() || os.homedir();
+  if (process.platform === "darwin") {
+    candidateRoots.push(path.join(homeDir, "Library", "Caches", "ms-playwright"));
+  } else {
+    candidateRoots.push(path.join(homeDir, ".cache", "ms-playwright"));
+  }
+
+  const seen = new Set<string>();
   for (const root of candidateRoots) {
+    if (seen.has(root)) continue;
+    seen.add(root);
     try {
       const entries = fs.readdirSync(root);
       const chromiumDirs = entries
@@ -73,11 +109,24 @@ export function detectPlaywrightChromiumExecutable(
       if (chromiumDirs.length > 0) {
         return {
           found: true,
-          detail: `Playwright Chromium cache detected (${chromiumDirs[0]})`,
+          detail: `Playwright Chromium cache detected (${chromiumDirs[0]} in ${root})`,
         };
       }
     } catch {
       // Directory unreadable or absent
+    }
+  }
+
+  for (const sysBin of SYSTEM_CHROMIUM_CANDIDATES) {
+    try {
+      if (fs.statSync(sysBin).isFile()) {
+        return {
+          found: true,
+          detail: `System Chromium/Chrome fallback detected (${sysBin})`,
+        };
+      }
+    } catch {
+      // Not installed
     }
   }
 
