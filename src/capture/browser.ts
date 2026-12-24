@@ -1,9 +1,10 @@
 /**
  * Playwright Chromium infrastructure adapter (`src/capture/browser.ts`):
  * - Sole owner of `playwright-core` browser lifecycle (`launchDeterministicChromium`, `closeBrowserSafely`)
- * - Deterministic multi-tier Chromium executable discovery (explicit env -> PLAYWRIGHT_BROWSERS_PATH ->
- *   BULGASARI_HOME/browsers -> repo-local .playwright -> user ms-playwright cache -> system Chromium/Chrome)
- * - Race-safe pooled `(viewport, theme)` `BrowserContext` reuse & bounded concurrency scheduler
+ * - Deterministic software-composited flags (`--disable-gpu`, `PLAYWRIGHT_LEGACY_SCREENSHOT=1`) preventing
+ *   macOS `chrome-headless-shell` SwiftShader / `CDPScreenshotNewSurface` screenshot hangs
+ * - Self-healing screenshot compositor probe with cached `--single-process` fallback
+ * - Multi-tier Chromium executable discovery & race-safe `(viewport, theme)` `BrowserContext` pool
  */
 
 import fs from "node:fs";
@@ -14,6 +15,24 @@ import { type Browser, type BrowserContext, chromium } from "playwright-core";
 import type { ViewportSpec } from "./types.js";
 
 const SINGLE_PROCESS_TAG = Symbol.for("bulgasari.singleProcessBrowser");
+
+export const DETERMINISTIC_SW_CHROMIUM_ARGS = [
+  "--disable-gpu",
+  "--disable-software-rasterizer",
+  "--in-process-gpu",
+  "--disable-features=CDPScreenshotNewSurface",
+] as const;
+
+export const SINGLE_PROCESS_FALLBACK_ARGS = [
+  "--single-process",
+  "--no-zygote",
+  "--no-sandbox",
+  "--disable-gpu",
+  "--disable-software-rasterizer",
+  "--disable-features=CDPScreenshotNewSurface",
+] as const;
+
+const verifiedLaunchModeByExec = new Map<string, "multiprocess" | "singleprocess">();
 
 const HEADLESS_SHELL_REL_PATHS = [
   ["chrome-headless-shell-mac-arm64", "chrome-headless-shell"],
@@ -176,15 +195,118 @@ export function isSingleProcessBrowser(browser: Browser): boolean {
   return Boolean((browser as unknown as Record<symbol, boolean>)[SINGLE_PROCESS_TAG]);
 }
 
+function tagSingleProcess(browser: Browser): Browser {
+  (browser as unknown as Record<symbol, boolean>)[SINGLE_PROCESS_TAG] = true;
+  return browser;
+}
+
+export async function closeBrowserSafely(
+  browser: Browser | null,
+  timeoutMs = 1_500,
+): Promise<void> {
+  if (!browser) return;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    await Promise.race([
+      browser.close(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+  } catch {
+    // Ignore Seatbelt EPERM or closed transport errors
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function verifyScreenshotCompositor(browser: Browser, timeoutMs = 1_800): Promise<boolean> {
+  let ctx: BrowserContext | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    const probePromise = (async () => {
+      ctx = await browser.newContext({ viewport: { width: 32, height: 32 } });
+      const page = await ctx.newPage();
+      const buf = await page.screenshot({
+        type: "png",
+        animations: "disabled",
+        timeout: timeoutMs,
+      });
+      await page.close();
+      await ctx.close();
+      ctx = null;
+      return buf.byteLength > 16;
+    })();
+
+    const timedResult = await Promise.race([
+      probePromise,
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+    return timedResult;
+  } catch {
+    return false;
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (ctx) {
+      try {
+        void (ctx as BrowserContext).close().catch(() => {});
+      } catch {
+        // Ignore cleanup failure on hung context
+      }
+    }
+  }
+}
+
 export async function launchDeterministicChromium(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Browser> {
+  // Disable Playwright's CDPScreenshotNewSurface feature flag which can deadlock headless_shell on macOS
+  process.env.PLAYWRIGHT_LEGACY_SCREENSHOT = "1";
+
   const resolvedExec = resolveChromiumExecutablePath(env);
+  const cacheKey = resolvedExec ?? "__default__";
   const baseOpts = resolvedExec
     ? { headless: true, executablePath: resolvedExec }
     : { headless: true };
+
+  if (
+    env.BULGASARI_FORCE_SINGLE_PROCESS === "1" ||
+    verifiedLaunchModeByExec.get(cacheKey) === "singleprocess"
+  ) {
+    const browser = await chromium.launch({
+      ...baseOpts,
+      args: [...SINGLE_PROCESS_FALLBACK_ARGS],
+    });
+    return tagSingleProcess(browser);
+  }
+
   try {
-    return await chromium.launch(baseOpts);
+    const browser = await chromium.launch({
+      ...baseOpts,
+      args: [...DETERMINISTIC_SW_CHROMIUM_ARGS],
+    });
+
+    if (verifiedLaunchModeByExec.get(cacheKey) === "multiprocess") {
+      return browser;
+    }
+
+    const compositorHealthy = await verifyScreenshotCompositor(browser);
+    if (compositorHealthy) {
+      verifiedLaunchModeByExec.set(cacheKey, "multiprocess");
+      return browser;
+    }
+
+    await closeBrowserSafely(browser, 800);
+    verifiedLaunchModeByExec.set(cacheKey, "singleprocess");
+    const fallback = await chromium.launch({
+      ...baseOpts,
+      args: [...SINGLE_PROCESS_FALLBACK_ARGS],
+    });
+    return tagSingleProcess(fallback);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (
@@ -192,23 +314,14 @@ export async function launchDeterministicChromium(
       msg.includes("Permission denied (1100)") ||
       msg.includes("TargetClosedError")
     ) {
-      const browser = await chromium.launch({
+      verifiedLaunchModeByExec.set(cacheKey, "singleprocess");
+      const fallback = await chromium.launch({
         ...baseOpts,
-        args: ["--single-process", "--no-zygote", "--no-sandbox", "--disable-gpu"],
+        args: [...SINGLE_PROCESS_FALLBACK_ARGS],
       });
-      (browser as unknown as Record<symbol, boolean>)[SINGLE_PROCESS_TAG] = true;
-      return browser;
+      return tagSingleProcess(fallback);
     }
     throw err;
-  }
-}
-
-export async function closeBrowserSafely(browser: Browser | null): Promise<void> {
-  if (!browser) return;
-  try {
-    await browser.close();
-  } catch {
-    // Ignore Seatbelt EPERM on force-kill after Chromium exits
   }
 }
 

@@ -1,14 +1,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { Browser } from "playwright-core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  closeBrowserSafely,
+  DETERMINISTIC_SW_CHROMIUM_ARGS,
   findChromiumBinaryInPlaywrightRoot,
   resolveChromiumExecutablePath,
+  SINGLE_PROCESS_FALLBACK_ARGS,
 } from "../../src/capture/browser.js";
 import { detectPlaywrightChromiumExecutable, safeRealpath } from "../../src/tide/index.js";
 
-describe("Multi-tier Chromium executable discovery across isolated HOME and repo-local .playwright", () => {
+describe("Multi-tier Chromium executable discovery and compositor hang safeguards", () => {
   const tempDirs: string[] = [];
 
   function makeTempDir(prefix: string): string {
@@ -57,5 +61,22 @@ describe("Multi-tier Chromium executable discovery across isolated HOME and repo
         BULGASARI_CHROMIUM_EXECUTABLE_PATH: "__missing__",
       }),
     ).toThrow(/ENV_INCONCLUSIVE/);
+  });
+
+  it("enforces deterministic software-composited flags and bounded closeBrowserSafely timeouts", async () => {
+    expect(DETERMINISTIC_SW_CHROMIUM_ARGS).toContain("--disable-gpu");
+    expect(DETERMINISTIC_SW_CHROMIUM_ARGS).toContain(
+      "--disable-features=CDPScreenshotNewSurface",
+    );
+    expect(SINGLE_PROCESS_FALLBACK_ARGS).toContain("--single-process");
+    expect(SINGLE_PROCESS_FALLBACK_ARGS).toContain("--disable-gpu");
+
+    const hungBrowser = {
+      close: () => new Promise<void>(() => {}),
+    } as unknown as Browser;
+
+    const t0 = Date.now();
+    await closeBrowserSafely(hungBrowser, 80);
+    expect(Date.now() - t0).toBeLessThan(500);
   });
 });

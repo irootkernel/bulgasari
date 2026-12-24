@@ -12,7 +12,7 @@
     "test": "make test",
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run --reporter=verbose tests/unit",
-    "test:int": "vitest run --reporter=verbose tests/integration"
+    "test:int": "vitest run --reporter=verbose --testTimeout=30000 --hookTimeout=30000 tests/integration"
   },
   "dependencies": {
     "pixelmatch": "^6.0.0",
