@@ -44,6 +44,7 @@ make test-prepare     # Read-only JSON, Markdown link/#anchor, Ruff, and tsc che
 make test-e2e         # Serial system CLI + Haeryong UI bundle E2E checks
 make test             # Full gate: prepare -> unit -> int -> e2e (system -> ui)
 make test-deploy      # Sealed darwin-arm64 archive, 40-frame Playwright matrix & TIDE conformance
+make install          # Install standalone bulgasari (~/.local/bin) + $use-bulgasari (~/.agents/skills)
 ```
 
 See [`TESTING.md`](TESTING.md) and [`docs/README.md`](docs/README.md) for architecture, specifications, ADRs, and phased roadmap details.

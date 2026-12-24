@@ -55,6 +55,25 @@ describe("Multi-tier Chromium executable discovery and compositor hang safeguard
     expect(doctorStatus.found).toBe(true);
     expect(doctorStatus.detail).toContain("chromium_headless_shell-1260");
 
+    // Standalone compiled binary fallback root when PLAYWRIGHT_BROWSERS_PATH, moduleDir, and HOME cache are unset
+    const prevCwd = process.cwd();
+    try {
+      process.chdir(emptyHome);
+      const fallbackExec = resolveChromiumExecutablePath({ HOME: emptyHome }, [customCache], {
+        skipModuleAncestors: true,
+      });
+      expect(fallbackExec).toBe(fakeBin);
+      const fallbackDoctor = detectPlaywrightChromiumExecutable(
+        { HOME: emptyHome },
+        [customCache],
+        { skipModuleAncestors: true },
+      );
+      expect(fallbackDoctor.found).toBe(true);
+      expect(fallbackDoctor.detail).toContain("chromium_headless_shell-1260");
+    } finally {
+      process.chdir(prevCwd);
+    }
+
     expect(() =>
       resolveChromiumExecutablePath({
         HOME: emptyHome,

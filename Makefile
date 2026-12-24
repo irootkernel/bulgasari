@@ -35,7 +35,10 @@ export BULGASARI_IGNORE_LOCAL_CONFIG := 1
 override PYTEST_ADDOPTS :=
 export PYTEST_ADDOPTS
 
-.PHONY: test test-prepare test-unit test-int test-e2e test-e2e-system test-e2e-ui test-deploy fmt
+INSTALL_BIN_DIR ?= $(HOME)/.local/bin
+INSTALL_SKILLS_DIR ?= $(HOME)/.agents/skills
+
+.PHONY: test test-prepare test-unit test-int test-e2e test-e2e-system test-e2e-ui test-deploy install fmt
 
 test:
 	@$(MAKE) --no-print-directory test-prepare
@@ -87,6 +90,11 @@ test-deploy:
 	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "error: bun is unavailable; prepare mise bun toolchain before running test-deploy" >&2; exit 2; }
 	@test -d node_modules || { echo "error: node_modules is unprepared; run authorized bun install before test-deploy" >&2; exit 2; }
 	$(PYTHON) -I -B scripts/run_deploy_gate.py
+
+install:
+	@command -v "$(BUN)" >/dev/null 2>&1 || { echo "error: bun is unavailable; prepare mise bun toolchain before running install" >&2; exit 2; }
+	@test -d node_modules || { echo "error: node_modules is unprepared; run authorized bun install before install" >&2; exit 2; }
+	$(PYTHON) -I -B scripts/install_local.py --bin-dir "$(INSTALL_BIN_DIR)" --skills-dir "$(INSTALL_SKILLS_DIR)" --bun "$(BUN)"
 
 fmt:
 	@if command -v "$(RUFF)" >/dev/null 2>&1; then "$(RUFF)" format scripts tests; fi

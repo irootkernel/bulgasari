@@ -54,8 +54,12 @@ function collectAncestorPlaywrightDirs(startDir: string): string[] {
   return found;
 }
 
+declare const __BULGASARI_BUILD_PLAYWRIGHT_ROOT__: string | undefined;
+
 export function detectPlaywrightChromiumExecutable(
   env: NodeJS.ProcessEnv = process.env,
+  extraFallbackRoots: readonly string[] = [],
+  options?: { readonly skipModuleAncestors?: boolean },
 ): { found: boolean; detail: string } {
   const explicitExec = env.BULGASARI_CHROMIUM_EXECUTABLE_PATH?.trim();
   if (explicitExec) {
@@ -82,11 +86,13 @@ export function detectPlaywrightChromiumExecutable(
   const bulgasariHome = resolveBulgasariHome(env);
   candidateRoots.push(path.join(bulgasariHome, "browsers"));
 
-  try {
-    const moduleDir = path.dirname(fileURLToPath(import.meta.url));
-    candidateRoots.push(...collectAncestorPlaywrightDirs(moduleDir));
-  } catch {
-    // Ignore non-file URL
+  if (!options?.skipModuleAncestors) {
+    try {
+      const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+      candidateRoots.push(...collectAncestorPlaywrightDirs(moduleDir));
+    } catch {
+      // Ignore non-file URL
+    }
   }
   candidateRoots.push(...collectAncestorPlaywrightDirs(process.cwd()));
 
@@ -95,6 +101,18 @@ export function detectPlaywrightChromiumExecutable(
     candidateRoots.push(path.join(homeDir, "Library", "Caches", "ms-playwright"));
   } else {
     candidateRoots.push(path.join(homeDir, ".cache", "ms-playwright"));
+  }
+
+  if (
+    typeof __BULGASARI_BUILD_PLAYWRIGHT_ROOT__ === "string" &&
+    __BULGASARI_BUILD_PLAYWRIGHT_ROOT__.trim().length > 0
+  ) {
+    candidateRoots.push(path.resolve(__BULGASARI_BUILD_PLAYWRIGHT_ROOT__.trim()));
+  }
+  for (const extra of extraFallbackRoots) {
+    if (extra.trim().length > 0) {
+      candidateRoots.push(path.resolve(extra.trim()));
+    }
   }
 
   const seen = new Set<string>();

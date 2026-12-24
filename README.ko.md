@@ -44,6 +44,7 @@ make test-prepare     # 읽기 전용 JSON·Markdown 링크/#앵커·Ruff·tsc �
 make test-e2e         # 직렬 CLI 시스템(test-e2e-system) + Haeryong UI 번들(test-e2e-ui) 검증
 make test             # 전체 로컬 게이트: prepare -> unit -> int -> e2e
 make test-deploy      # darwin-arm64 패키징 아카이브·40프레임 매트릭스·TIDE 적합성 검증
+make install          # 로컬 시스템 설치 (~/.local/bin/bulgasari + ~/.agents/skills/use-bulgasari)
 ```
 
 상세 테스트 계약은 [`TESTING.md`](TESTING.md), 아키텍처·명세·ADR·단계별 로드맵은 [`docs/README.md`](docs/README.md)에서 확인할 수 있습니다.
