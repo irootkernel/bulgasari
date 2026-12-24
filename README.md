@@ -18,7 +18,7 @@ Named after the five-armed radial symmetry of a starfish, `bulgasari` pairs codi
 # TIDE-CLI, TIDE-1 introspection & cleanup (0 MCP, stateless CLI)
 bulgasari version [--json | --contract --json]
 bulgasari doctor [-C <repo-root> | --target <repo-root>] [--json | --contract --json]
-bulgasari clean [-C <repo-root> | --global] [--older-than <Nd> | --all] [--dry-run] [--json]
+bulgasari clean [-C <repo-root> | --global] (--older-than <Nd> | --all) [--dry-run] [--json]
 
 # Stage 1 (v0.1.0): Design DNA, Variants, Designer X-Ray Critique, Goldens & Haeryong Bundles
 bulgasari extract-style (--archetype <id> | --from <html-or-url>) [--out <tokens.yaml>] [--json]

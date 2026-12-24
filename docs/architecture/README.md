@@ -38,11 +38,11 @@ Bulgasari is a single-CLI, stateless, zero-daemon, zero-MCP (`surfaces.mcp.suppo
 
 | Module | Responsibility |
 | --- | --- |
-| [`src/cli/`](../../src/cli/) | `TIDE-CLI` parser, `0`/`1`/`2` exit routing, and subcommand dispatch |
-| [`src/dna/`](../../src/dna/) | OKLCH/APCA color & contrast math, concentric radius/grid extraction, and 4 built-in archetype packs |
-| [`src/critique/`](../../src/critique/) | 7-point Designer X-Ray DOM/Computed-CSS aesthetic & Korean typography defect detectors |
-| [`src/capture/`](../../src/capture/) | Playwright Library session manager, deterministic motion/locale freeze, and `variants` matrix runner |
-| [`src/golden/`](../../src/golden/) | `pixelmatch`/`pngjs` structural & pixel comparison, `golden propose` staging, and `Concept Frame != Golden` guards |
-| [`src/bundle/`](../../src/bundle/) | `Haeryong viewer-protocol` single-root `index.html` static bundler (`<= 25 MB`, zero CDN, zero Web Storage) |
-| [`src/tide/`](../../src/tide/) | `tide.{contract,doctor,receipt,error}/v1`, untracked-clean scratch `tree_oid`, and `tide-tree-sha256/v1` skill digest |
+| [`src/cli/`](../../src/cli/) | `TIDE-CLI` parser, `0`/`1`/`2` exit routing, dynamic `await import(...)` lazy subcommand loading, and `mapToTideError` boundary mapping |
+| [`src/dna/`](../../src/dna/) | Pure domain core (`0` Playwright / `0` TIDE dependencies): OKLCH/APCA color & contrast math, concentric radius/grid synthesis, `BulgasariDomainError`, and 4 built-in archetype packs |
+| [`src/critique/`](../../src/critique/) | Modular 7-point Designer X-Ray DOM/Computed-CSS aesthetic & Korean typography defect detectors (`rules/*`, `evaluate.ts`, `runner.ts`) |
+| [`src/capture/`](../../src/capture/) | Sole `playwright-core` owner: deterministic software-composited Chromium lifecycle, `ReusableContextPool`, optimized DOM line probing, Computed-CSS extraction, and capture runner |
+| [`src/golden/`](../../src/golden/) | Pure `compare_png.ts` (`pixelmatch`/`pngjs`), pooled `golden compare` runner, `golden propose` staging, and `Concept Frame != Golden` guards |
+| [`src/bundle/`](../../src/bundle/) | `Haeryong viewer-protocol` (`W1`/`N1`) single-root `index.html` static compiler for `variants` studio and Before/After `report` (`<= 25 MB`, `./` relative paths, zero CDN, zero Web Storage) |
+| [`src/tide/`](../../src/tide/) | Outer TIDE v1.0 wire adapter (`contract`, `doctor`, `clean`, `receipt`, `sidecar`, `skill_digest`, `paths`, `errors`) verified against `tide check` `v0.1.0` |
 | [`skills/use-bulgasari/`](../../skills/use-bulgasari/) | Distributed Agent Skill (`SKILL.md` + `references/`) bound by `tide-tree-sha256/v1` |

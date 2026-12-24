@@ -16,7 +16,7 @@ const HELP_TOPICS: Readonly<Record<string, string>> = {
     "Run read-only runtime, BULGASARI_HOME, Playwright Chromium, font, and token schema diagnostics.",
   ].join("\n"),
   clean: [
-    "Usage: bulgasari clean [-C <repo-root> | --target <repo-root> | --global] [--scope <workspace|global>] [--older-than <Nd> | --all] [--dry-run] [--json]",
+    "Usage: bulgasari clean [-C <repo-root> | --target <repo-root> | --global] [--scope <workspace|global>] (--older-than <Nd> | --all) [--dry-run] [--json]",
     "",
     "Prune bulgasari TIDE-2 receipt sidecars (workspace) or temporary run directories (global).",
   ].join("\n"),

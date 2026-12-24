@@ -18,7 +18,7 @@
 # TIDE-CLI, TIDE-1 인트로스펙션 및 정리 (0 MCP, 무데몬 CLI)
 bulgasari version [--json | --contract --json]
 bulgasari doctor [-C <repo-root> | --target <repo-root>] [--json | --contract --json]
-bulgasari clean [-C <repo-root> | --global] [--older-than <Nd> | --all] [--dry-run] [--json]
+bulgasari clean [-C <repo-root> | --global] (--older-than <Nd> | --all) [--dry-run] [--json]
 
 # Stage 1 (v0.1.0): 디자인 DNA, 다중 시안, X-Ray 비평, Golden 및 Haeryong 루트 index.html 번들
 bulgasari extract-style (--archetype <id> | --from <html-or-url>) [--out <tokens.yaml>] [--json]
