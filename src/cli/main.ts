@@ -50,12 +50,12 @@ export interface CliRuntimeOptions {
 }
 
 function writeErrorForMode(err: unknown, mode: ErrorOutputMode, streams: CliStreams): number {
-  const { code, message, exitCode } = mapToTideError(err);
+  const { code, message, exitCode, retryable } = mapToTideError(err);
 
   if (mode === "tide_stdout") {
-    streams.writeStdout(`${formatTideErrorJson(code, message)}\n`);
+    streams.writeStdout(`${formatTideErrorJson(code, message, VERSION, retryable)}\n`);
   } else if (mode === "tide_stderr") {
-    streams.writeStderr(`${formatTideErrorJson(code, message)}\n`);
+    streams.writeStderr(`${formatTideErrorJson(code, message, VERSION, retryable)}\n`);
   } else {
     streams.writeStderr(`bulgasari: ${sanitizeUtf8(message)}\n`);
   }
@@ -86,13 +86,16 @@ function renderDoctorOutput(
     streams.writeStdout(`${JSON.stringify(document)}\n`);
     return exitCode;
   }
-  const targetDesc =
-    document.target.kind === "repo" ? `${document.target.root}` : "none (workstation)";
+  const serviceLabel =
+    document.service_state === "not_applicable" ? "n/a" : document.service_state;
   streams.writeStdout(
-    `bulgasari doctor: ${document.status} (target: ${targetDesc}, service: ${document.service_state})\n`,
+    `bulgasari v${VERSION} — ${document.status} (service: ${serviceLabel})\n`,
   );
   for (const chk of document.checks) {
-    streams.writeStdout(`  [${chk.status}] ${chk.id}: ${chk.message}\n`);
+    streams.writeStdout(`[${chk.status}] ${chk.id}: ${chk.summary}\n`);
+  }
+  for (const rem of document.remediation) {
+    streams.writeStdout(`  fix: ${rem}\n`);
   }
   return exitCode;
 }

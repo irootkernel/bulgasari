@@ -108,11 +108,13 @@ describe("bulgasari TIDE-CLI version, contract, help, and flat config.yaml", () 
     expect(errRes.stderr).toBe("");
     const payload = JSON.parse(errRes.stdout);
     expect(payload.schema).toBe("tide.error/v1");
-    expect(payload.code).toBe("INVALID_USAGE");
+    expect(payload.tool).toEqual({ name: "bulgasari", version: VERSION });
+    expect(payload.error.code).toBe("INVALID_USAGE");
+    expect(payload.error.retryable).toBe(false);
 
     const dupTarget = invokeSync(["doctor", "--json", "-C", "/tmp/a", "--target", "/tmp/b"]);
     expect(dupTarget.code).toBe(2);
-    expect(JSON.parse(dupTarget.stdout).code).toBe("INVALID_USAGE");
+    expect(JSON.parse(dupTarget.stdout).error.code).toBe("INVALID_USAGE");
   });
 
   it("supports help topics and read-only doctor without -C/--target", () => {
@@ -126,7 +128,19 @@ describe("bulgasari TIDE-CLI version, contract, help, and flat config.yaml", () 
     expect(parsed.schema).toBe("tide.doctor/v1");
     expect(parsed.target).toEqual({ kind: "none", root: null });
     expect(parsed.service_state).toBe("not_applicable");
+    expect(Array.isArray(parsed.remediation)).toBe(true);
     expect(["ready", "degraded"]).toContain(parsed.status);
+
+    const humanDoc = invokeSync(["doctor"]);
+    expect(humanDoc.code).toBe(0);
+    expect(humanDoc.stdout.split("\n")[0]).toMatch(
+      new RegExp(`^bulgasari v${VERSION} — (ready|degraded|blocked) \\(service: n/a\\)$`),
+    );
+
+    // Clean without selector must refuse with exit 2
+    const noSelectorClean = invokeSync(["clean"]);
+    expect(noSelectorClean.code).toBe(2);
+    expect(noSelectorClean.stderr).toMatch(/^bulgasari: /);
   });
 
   it("enforces strict flat /config.yaml grammar", () => {

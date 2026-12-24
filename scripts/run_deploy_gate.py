@@ -419,7 +419,9 @@ def verify_sealed_archive_and_matrix(
     assert dirty_rcpt.returncode == 2
     err_json = json.loads(dirty_rcpt.stdout)
     assert err_json["schema"] == "tide.error/v1"
-    assert err_json["code"] == "WORKTREE_DIRTY"
+    assert err_json["tool"] == {"name": "bulgasari", "version": "0.1.0"}
+    assert err_json["error"]["code"] == "WORKTREE_DIRTY"
+    assert err_json["error"]["retryable"] is False
 
     tide_bin = shutil.which("tide")
     if tide_bin:

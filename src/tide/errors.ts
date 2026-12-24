@@ -1,6 +1,6 @@
 /**
  * TIDE v1.0 closed 11-code error model (`tide.error/v1`), domain-to-protocol boundary mapper,
- * and UTF-8 surrogate sanitization.
+ * and UTF-8 surrogate + 512-byte message sanitization (`src/tide/errors.ts`).
  */
 
 import { BulgasariDomainError } from "../dna/errors.js";
@@ -21,15 +21,19 @@ export const TIDE_ERROR_CODES = [
 
 export type TideErrorCode = (typeof TIDE_ERROR_CODES)[number];
 
+export const MAX_TIDE_ERROR_MESSAGE_BYTES = 512;
+
 export class TideError extends Error {
   public readonly code: TideErrorCode;
   public readonly exitCode: number;
+  public readonly retryable: boolean;
 
-  constructor(code: TideErrorCode, message: string, exitCode = 2) {
+  constructor(code: TideErrorCode, message: string, exitCode = 2, retryable = false) {
     super(message);
     this.name = "TideError";
     this.code = code;
     this.exitCode = exitCode;
+    this.retryable = code === "INTERNAL_ERROR" ? retryable : false;
   }
 }
 
@@ -40,25 +44,46 @@ export function mapToTideError(err: unknown): {
   readonly code: TideErrorCode;
   readonly message: string;
   readonly exitCode: number;
+  readonly retryable: boolean;
 } {
   if (err instanceof TideError) {
-    return { code: err.code, message: err.message, exitCode: err.exitCode };
+    return {
+      code: err.code,
+      message: err.message,
+      exitCode: err.exitCode,
+      retryable: err.retryable,
+    };
   }
   if (err instanceof BulgasariDomainError) {
     switch (err.kind) {
       case "USAGE_ERROR":
       case "SCHEMA_ERROR":
-        return { code: "INVALID_USAGE", message: err.message, exitCode: err.exitCode };
+        return {
+          code: "INVALID_USAGE",
+          message: err.message,
+          exitCode: err.exitCode,
+          retryable: false,
+        };
       case "SYMLINK_UNSAFE":
-        return { code: "REPOSITORY_SYMLINKED", message: err.message, exitCode: err.exitCode };
+        return {
+          code: "REPOSITORY_SYMLINKED",
+          message: err.message,
+          exitCode: err.exitCode,
+          retryable: false,
+        };
       case "ENV_INCONCLUSIVE":
       case "LIMIT_EXCEEDED":
       case "INTERNAL_ERROR":
-        return { code: "INTERNAL_ERROR", message: err.message, exitCode: err.exitCode };
+        return {
+          code: "INTERNAL_ERROR",
+          message: err.message,
+          exitCode: err.exitCode,
+          retryable: false,
+        };
     }
   }
   const message = err instanceof Error ? err.message : String(err);
-  return { code: "INTERNAL_ERROR", message, exitCode: 2 };
+  return { code: "INTERNAL_ERROR", message, exitCode: 2, retryable: false };
 }
 
 /**
@@ -85,17 +110,54 @@ export function sanitizeUtf8(input: string): string {
   return out;
 }
 
-export interface TideErrorEnvelope {
-  readonly schema: "tide.error/v1";
-  readonly code: TideErrorCode;
-  readonly message: string;
+function truncateUtf8Message(input: string, maxBytes: number): string {
+  const clean = sanitizeUtf8(input);
+  if (Buffer.byteLength(clean, "utf8") <= maxBytes) {
+    return clean;
+  }
+  const ellipsis = "...";
+  const budget = Math.max(0, maxBytes - Buffer.byteLength(ellipsis, "utf8"));
+  let out = "";
+  let used = 0;
+  for (const cp of Array.from(clean)) {
+    const b = Buffer.byteLength(cp, "utf8");
+    if (used + b > budget) break;
+    out += cp;
+    used += b;
+  }
+  return `${out}${ellipsis}`;
 }
 
-export function formatTideErrorJson(code: TideErrorCode, message: string): string {
+export interface TideErrorEnvelope {
+  readonly schema: "tide.error/v1";
+  readonly tool: {
+    readonly name: "bulgasari";
+    readonly version: string;
+  };
+  readonly error: {
+    readonly code: TideErrorCode;
+    readonly message: string;
+    readonly retryable: boolean;
+  };
+}
+
+export function formatTideErrorJson(
+  code: TideErrorCode,
+  message: string,
+  version = "0.1.0",
+  retryable = false,
+): string {
   const payload: TideErrorEnvelope = {
     schema: "tide.error/v1",
-    code,
-    message: sanitizeUtf8(message),
+    tool: {
+      name: "bulgasari",
+      version: sanitizeUtf8(version),
+    },
+    error: {
+      code,
+      message: truncateUtf8Message(message, MAX_TIDE_ERROR_MESSAGE_BYTES),
+      retryable: code === "INTERNAL_ERROR" ? Boolean(retryable) : false,
+    },
   };
   return JSON.stringify(payload);
 }

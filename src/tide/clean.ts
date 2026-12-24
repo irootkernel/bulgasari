@@ -14,30 +14,59 @@ import {
   tryDetectRepoFromCwd,
 } from "./paths.js";
 
+const MAX_OLDER_THAN_MS = 9_000_000_000_000n; // Bounded safely within Go int64 time.Duration & JS safe integer
+
 export function parseDurationMs(spec: string): number {
   const match = /^(\d+)(ms|s|m|h|d)$/.exec(spec.trim());
   if (!match) {
     throw new TideError(
       "INVALID_USAGE",
-      `Invalid --older-than duration ${JSON.stringify(spec)} (expected <N><s|m|h|d>, e.g. '7d' or '24h')`,
+      `Invalid --older-than duration ${JSON.stringify(spec)} (expected positive <N><s|m|h|d>, e.g. '7d' or '24h')`,
     );
   }
-  const amount = Number.parseInt(match[1]!, 10);
+  let amount: bigint;
+  try {
+    amount = BigInt(match[1]!);
+  } catch {
+    throw new TideError("INVALID_USAGE", `Invalid --older-than duration ${JSON.stringify(spec)}`);
+  }
+  if (amount <= 0n) {
+    throw new TideError(
+      "INVALID_USAGE",
+      `--older-than duration must be greater than zero (got ${JSON.stringify(spec)})`,
+    );
+  }
+
   const unit = match[2]!;
+  let unitMs: bigint;
   switch (unit) {
     case "ms":
-      return amount;
+      unitMs = 1n;
+      break;
     case "s":
-      return amount * 1000;
+      unitMs = 1_000n;
+      break;
     case "m":
-      return amount * 60 * 1000;
+      unitMs = 60_000n;
+      break;
     case "h":
-      return amount * 60 * 60 * 1000;
+      unitMs = 3_600_000n;
+      break;
     case "d":
-      return amount * 24 * 60 * 60 * 1000;
+      unitMs = 86_400_000n;
+      break;
     default:
       throw new TideError("INVALID_USAGE", `Unsupported duration unit: ${unit}`);
   }
+
+  const totalMs = amount * unitMs;
+  if (totalMs > MAX_OLDER_THAN_MS) {
+    throw new TideError(
+      "INVALID_USAGE",
+      `--older-than duration ${JSON.stringify(spec)} overflows supported range`,
+    );
+  }
+  return Number(totalMs);
 }
 
 export interface CleanResultDocument {
@@ -90,6 +119,12 @@ export function runClean(options: {
   const env = options.env ?? process.env;
   const nowMs = options.nowMs ?? Date.now();
 
+  if (!options.all && options.olderThanSpec === null) {
+    throw new TideError(
+      "INVALID_USAGE",
+      "bulgasari clean requires an explicit selector (--all or --older-than <duration>)",
+    );
+  }
   if (options.all && options.olderThanSpec !== null) {
     throw new TideError("INVALID_USAGE", "Cannot combine --all and --older-than on bulgasari clean");
   }

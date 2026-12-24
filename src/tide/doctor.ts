@@ -8,13 +8,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalTarget, resolveBulgasariHome } from "./paths.js";
 
-export type DoctorCheckStatus = "pass" | "warn" | "fail" | "skip";
+export type DoctorCheckStatus = "pass" | "warn" | "fail";
 export type DoctorOverallStatus = "ready" | "degraded" | "blocked";
 
 export interface TideDoctorCheck {
   readonly id: string;
   readonly status: DoctorCheckStatus;
-  readonly message: string;
+  readonly summary: string;
 }
 
 export interface TideDoctorDocument {
@@ -23,13 +23,14 @@ export interface TideDoctorDocument {
     readonly name: "bulgasari";
     readonly version: string;
   };
-  readonly status: DoctorOverallStatus;
   readonly target: {
     readonly kind: "none" | "repo";
     readonly root: string | null;
   };
+  readonly status: DoctorOverallStatus;
   readonly service_state: "not_applicable";
   readonly checks: readonly TideDoctorCheck[];
+  readonly remediation: readonly string[];
 }
 
 const SYSTEM_CHROMIUM_CANDIDATES =
@@ -109,7 +110,7 @@ export function detectPlaywrightChromiumExecutable(
       if (chromiumDirs.length > 0) {
         return {
           found: true,
-          detail: `Playwright Chromium cache detected (${chromiumDirs[0]} in ${root})`,
+          detail: `Playwright Chromium cache detected (${chromiumDirs[0]})`,
         };
       }
     } catch {
@@ -181,12 +182,13 @@ export function runDoctor(options: {
       : { kind: "none" as const, root: null };
 
   const checks: TideDoctorCheck[] = [];
+  const remediation: string[] = [];
 
   const bunVer = (globalThis as { Bun?: { version?: string } }).Bun?.version;
   checks.push({
     id: "runtime.bun",
     status: "pass",
-    message: bunVer
+    summary: bunVer
       ? `Bun runtime v${bunVer} active`
       : `Node-compatible runtime ${process.version} active`,
   });
@@ -198,13 +200,16 @@ export function runDoctor(options: {
       checks.push({
         id: "home.bulgasari",
         status: "fail",
-        message: `BULGASARI_HOME (${bulgasariHome}) must be a regular directory, not a symlink or file`,
+        summary: `BULGASARI_HOME (${bulgasariHome}) must be a regular directory, not a symlink or file`,
       });
+      remediation.push(
+        `Replace ${bulgasariHome} with a real 0700 directory or point BULGASARI_HOME to a regular directory`,
+      );
     } else {
       checks.push({
         id: "home.bulgasari",
         status: "pass",
-        message: `BULGASARI_HOME (${bulgasariHome}) is a valid directory`,
+        summary: `BULGASARI_HOME (${bulgasariHome}) is a valid directory`,
       });
     }
   } catch (err) {
@@ -213,14 +218,15 @@ export function runDoctor(options: {
       checks.push({
         id: "home.bulgasari",
         status: "pass",
-        message: `BULGASARI_HOME (${bulgasariHome}) not yet initialized (stateless CLI ready)`,
+        summary: `BULGASARI_HOME (${bulgasariHome}) not yet initialized (stateless CLI ready)`,
       });
     } else {
       checks.push({
         id: "home.bulgasari",
         status: "warn",
-        message: `BULGASARI_HOME (${bulgasariHome}) could not be inspected (${code ?? "error"})`,
+        summary: `BULGASARI_HOME (${bulgasariHome}) could not be inspected (${code ?? "error"})`,
       });
+      remediation.push(`Check directory permissions on ${bulgasariHome}`);
     }
   }
 
@@ -228,15 +234,23 @@ export function runDoctor(options: {
   checks.push({
     id: "browser.playwright_chromium",
     status: pw.found ? "pass" : "warn",
-    message: pw.detail,
+    summary: pw.detail,
   });
+  if (!pw.found) {
+    remediation.push(
+      "Install Playwright Chromium (`bunx playwright install chromium`) or set PLAYWRIGHT_BROWSERS_PATH",
+    );
+  }
 
   const fonts = inspectFontReadiness();
   checks.push({
     id: "fonts.korean_latin_stack",
     status: fonts.ready ? "pass" : "warn",
-    message: fonts.detail,
+    summary: fonts.detail,
   });
+  if (!fonts.ready) {
+    remediation.push("Install system Korean/Latin sans-serif fonts (Pretendard or Apple SD Gothic Neo)");
+  }
 
   if (target.kind === "repo" && target.root !== null) {
     const tokensDir = path.join(target.root, "design", "tokens");
@@ -246,43 +260,51 @@ export function runDoctor(options: {
         checks.push({
           id: "repo.design_tokens_schema",
           status: "fail",
-          message: `design/tokens inside ${target.root} is a symlink`,
+          summary: `design/tokens inside ${target.root} is a symlink`,
         });
+        remediation.push("Replace symlinked design/tokens with a regular tracked directory");
       } else if (st.isDirectory()) {
         if (options.validateTokensDir) {
           const res = options.validateTokensDir(tokensDir);
           checks.push({
             id: "repo.design_tokens_schema",
             status: res.valid ? "pass" : "fail",
-            message: res.message,
+            summary: res.message,
           });
+          if (!res.valid) {
+            remediation.push(
+              "Fix design/tokens/*.yaml schema errors or regenerate tokens via `bulgasari extract-style`",
+            );
+          }
         } else {
           checks.push({
             id: "repo.design_tokens_schema",
             status: "pass",
-            message: `design/tokens directory present in ${target.root}`,
+            summary: `design/tokens directory present in ${target.root}`,
           });
         }
       } else {
         checks.push({
           id: "repo.design_tokens_schema",
           status: "fail",
-          message: `design/tokens in ${target.root} is not a directory`,
+          summary: `design/tokens in ${target.root} is not a directory`,
         });
+        remediation.push("Ensure design/tokens is a regular directory containing *.yaml token files");
       }
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") {
         checks.push({
           id: "repo.design_tokens_schema",
-          status: "skip",
-          message: "No design/tokens directory in target repository yet",
+          status: "pass",
+          summary: "No design/tokens directory in target repository yet (optional)",
         });
       } else {
         checks.push({
           id: "repo.design_tokens_schema",
           status: "warn",
-          message: `Could not inspect design/tokens: ${(err as Error).message}`,
+          summary: `Could not inspect design/tokens: ${(err as Error).message}`,
         });
+        remediation.push(`Check read permissions for ${tokensDir}`);
       }
     }
   }
@@ -301,10 +323,11 @@ export function runDoctor(options: {
       name: "bulgasari",
       version: options.version,
     },
-    status: overallStatus,
     target,
+    status: overallStatus,
     service_state: "not_applicable",
     checks,
+    remediation,
   };
 
   return {
