@@ -360,10 +360,16 @@ export function buildAndReduceReceipt(params: BuildReceiptParams): {
       ? sanitizeUtf8(params.artifact_ref)
       : null;
   if (artifactRef !== null) {
-    const resolvedArtifact = path.resolve(artifactRef);
+    const rawResolved = path.resolve(artifactRef);
+    let canonicalArtifact = rawResolved;
+    try {
+      canonicalArtifact = safeRealpath(rawResolved);
+    } catch {
+      // Keep resolved path when artifact does not exist on disk
+    }
     if (
-      resolvedArtifact === params.subject.root ||
-      resolvedArtifact.startsWith(`${params.subject.root}/`)
+      canonicalArtifact === params.subject.root ||
+      canonicalArtifact.startsWith(`${params.subject.root}/`)
     ) {
       artifactRef = null;
     }

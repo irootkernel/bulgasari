@@ -156,31 +156,135 @@ export function detectPlaywrightChromiumExecutable(
   };
 }
 
-function inspectFontReadiness(): { ready: boolean; detail: string } {
-  const fontCandidates =
-    process.platform === "darwin"
-      ? [
-          "/System/Library/Fonts/AppleSDGothicNeo.ttc",
-          "/System/Library/Fonts/Supplemental/Arial.ttf",
-          "/System/Library/Fonts/SFNS.ttf",
-        ]
-      : ["/usr/share/fonts"];
+const LINUX_KO_FONT_RE =
+  /(?:noto.*(?:cjk|kr)|nanum|pretendard|applesdgothic|applegothic|malgun|unbatang|undotum|baekmuk|sourcehansa|spoqa|ibmplexsanskr)/i;
+const FONT_EXT_RE = /\.(?:ttf|otf|ttc)$/i;
 
-  for (const candidate of fontCandidates) {
+function scanLinuxFontStack(roots: readonly string[]): {
+  koFont: string | null;
+  latinFont: string | null;
+} {
+  let koFont: string | null = null;
+  let latinFont: string | null = null;
+  const walk = (dir: string, depth: number): void => {
+    if (depth > 3 || (koFont && latinFont)) return;
+    let entries: string[];
     try {
-      if (fs.existsSync(candidate)) {
-        return {
-          ready: true,
-          detail: `System Latin/Korean font fallback available (${path.basename(candidate)})`,
-        };
-      }
+      entries = fs.readdirSync(dir);
     } catch {
-      // Ignore permission error
+      return;
     }
+    for (const name of entries) {
+      if (koFont && latinFont) return;
+      const full = path.join(dir, name);
+      try {
+        const st = fs.lstatSync(full);
+        if (st.isSymbolicLink()) continue;
+        if (st.isDirectory()) {
+          walk(full, depth + 1);
+        } else if (st.isFile() && FONT_EXT_RE.test(name)) {
+          if (LINUX_KO_FONT_RE.test(name)) {
+            koFont = koFont ?? full;
+          } else {
+            latinFont = latinFont ?? full;
+          }
+        }
+      } catch {
+        // Ignore unreadable entry
+      }
+    }
+  };
+  for (const root of roots) {
+    walk(root, 0);
   }
+  return { koFont, latinFont };
+}
+
+function inspectFontReadiness(env: NodeJS.ProcessEnv): { ready: boolean; detail: string } {
+  const override = env.BULGASARI_FONT_PATHS?.trim();
+  if (override) {
+    if (override === "__missing__") {
+      return {
+        ready: false,
+        detail: "Host Korean/Latin font stack unavailable (BULGASARI_FONT_PATHS=__missing__)",
+      };
+    }
+    const entries = override
+      .split(path.delimiter)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const matched = entries.find((item) => {
+      try {
+        return fs.existsSync(item);
+      } catch {
+        return false;
+      }
+    });
+    if (matched) {
+      return {
+        ready: true,
+        detail: `Configured font stack available (${path.basename(matched)})`,
+      };
+    }
+    return {
+      ready: false,
+      detail: `Configured BULGASARI_FONT_PATHS entries not found (${override})`,
+    };
+  }
+
+  if (process.platform === "darwin") {
+    const koCandidates = [
+      "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+      "/Library/Fonts/PretendardVariable.ttf",
+      "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
+    ];
+    const latinCandidates = [
+      "/System/Library/Fonts/SFNS.ttf",
+      "/System/Library/Fonts/Helvetica.ttc",
+      "/System/Library/Fonts/Supplemental/Arial.ttf",
+    ];
+    const koFont = koCandidates.find((candidate) => {
+      try {
+        return fs.existsSync(candidate);
+      } catch {
+        return false;
+      }
+    });
+    const latinFont = latinCandidates.find((candidate) => {
+      try {
+        return fs.existsSync(candidate);
+      } catch {
+        return false;
+      }
+    });
+    if (koFont && latinFont) {
+      return {
+        ready: true,
+        detail: `System Korean/Latin font stack available (${path.basename(koFont)}, ${path.basename(latinFont)})`,
+      };
+    }
+    const missingParts: string[] = [];
+    if (!koFont) missingParts.push("Korean");
+    if (!latinFont) missingParts.push("Latin");
+    return {
+      ready: false,
+      detail: `System ${missingParts.join(" and ")} font stack could not be verified`,
+    };
+  }
+
+  const { koFont, latinFont } = scanLinuxFontStack(["/usr/share/fonts", "/usr/local/share/fonts"]);
+  if (koFont && latinFont) {
+    return {
+      ready: true,
+      detail: `System Korean/Latin font stack available (${path.basename(koFont)}, ${path.basename(latinFont)})`,
+    };
+  }
+  const missingParts: string[] = [];
+  if (!koFont) missingParts.push("Korean");
+  if (!latinFont) missingParts.push("Latin");
   return {
     ready: false,
-    detail: "System Korean/Latin font directories could not be verified",
+    detail: `System ${missingParts.join(" and ")} font files could not be verified under /usr/share/fonts`,
   };
 }
 
@@ -260,14 +364,16 @@ export function runDoctor(options: {
     );
   }
 
-  const fonts = inspectFontReadiness();
+  const fonts = inspectFontReadiness(env);
   checks.push({
     id: "fonts.korean_latin_stack",
     status: fonts.ready ? "pass" : "warn",
     summary: fonts.detail,
   });
   if (!fonts.ready) {
-    remediation.push("Install system Korean/Latin sans-serif fonts (Pretendard or Apple SD Gothic Neo)");
+    remediation.push(
+      "Install system Korean/Latin sans-serif fonts (Pretendard or Apple SD Gothic Neo) or set BULGASARI_FONT_PATHS",
+    );
   }
 
   if (target.kind === "repo" && target.root !== null) {

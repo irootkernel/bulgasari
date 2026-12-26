@@ -257,5 +257,138 @@ entries:
     expect(reportDoc.comparison_count).toBe(1);
     const reportCheck = validateHaeryongBundleDir(reportBundleDir);
     expect(reportCheck.valid).toBe(true);
+
+    // 6. `golden compare --out-dir` preserves distinct baseline, candidate, and diff PNGs for `report`
+    const compareOutDir = makeTempDir("golden-cmp-out");
+    const cmpWithOut = await runGoldenCompare({
+      specPath: null,
+      thresholdOpt: null,
+      outDir: compareOutDir,
+      cwd: repo,
+      repoRoot: repo,
+      env: process.env,
+      sharedBrowser,
+    });
+    expect(cmpWithOut.verdict).toBe("fail");
+    expect(cmpWithOut.results[0]!.candidate_png_path).toBeTruthy();
+    expect(cmpWithOut.results[0]!.diff_png_path).toBeTruthy();
+    expect(cmpWithOut.results[0]!.baseline_sha256).not.toBe(
+      cmpWithOut.results[0]!.candidate_sha256,
+    );
+
+    const cmpJsonPath = path.join(compareOutDir, "golden-compare.json");
+    fs.writeFileSync(cmpJsonPath, `${JSON.stringify(cmpWithOut)}\n`, "utf8");
+    const cmpReportDir = makeTempDir("golden-cmp-report");
+    const cmpReportDoc = await runReportBundle({
+      fromJsonPath: cmpJsonPath,
+      bundleDir: cmpReportDir,
+      cwd: repo,
+      repoRoot: repo,
+    });
+    expect(cmpReportDoc.schema).toBe("bulgasari.report/v1");
+    expect(cmpReportDoc.verdict).toBe("fail");
+    expect(cmpReportDoc.comparison_count).toBe(1);
+    expect(validateHaeryongBundleDir(cmpReportDir).valid).toBe(true);
+    const beforeBytes = fs.readFileSync(path.join(cmpReportDir, "captures", "app-before.png"));
+    const afterBytes = fs.readFileSync(path.join(cmpReportDir, "captures", "app-after.png"));
+    expect(Buffer.compare(beforeBytes, afterBytes)).not.toBe(0);
+    expect(fs.existsSync(path.join(cmpReportDir, "captures", "app-diff.png"))).toBe(true);
+
+    // 7. `report` on `golden-compare/v1` WITHOUT `candidate_png_path` MUST fail closed instead of duplicating baseline
+    const legacyCmpJsonPath = path.join(compareOutDir, "legacy-golden-compare.json");
+    fs.writeFileSync(legacyCmpJsonPath, `${JSON.stringify(failCmp)}\n`, "utf8");
+    await expect(
+      runReportBundle({
+        fromJsonPath: legacyCmpJsonPath,
+        bundleDir: makeTempDir("legacy-cmp-report"),
+        cwd: repo,
+        repoRoot: repo,
+      }),
+    ).rejects.toThrow(/missing candidate_png_path/);
+
+    // 8. Symlinked --out-dir or symlinked candidate PNG MUST fail closed without overwriting Golden baseline
+    const goldenBeforeBytes = fs.readFileSync(goldenPng);
+    const symlinkOutDir = path.join(makeTempDir("sym-out"), "link-to-goldens");
+    fs.symlinkSync(path.dirname(goldenPng), symlinkOutDir);
+    await expect(
+      runGoldenCompare({
+        specPath: null,
+        thresholdOpt: null,
+        outDir: symlinkOutDir,
+        cwd: repo,
+        repoRoot: repo,
+        env: process.env,
+        sharedBrowser,
+      }),
+    ).rejects.toThrow(/goldens|symlink/i);
+    expect(Buffer.compare(fs.readFileSync(goldenPng), goldenBeforeBytes)).toBe(0);
+
+    const symlinkCandDir = makeTempDir("sym-cand");
+    fs.symlinkSync(goldenPng, path.join(symlinkCandDir, "app.candidate.png"));
+    await expect(
+      runGoldenCompare({
+        specPath: null,
+        thresholdOpt: null,
+        outDir: symlinkCandDir,
+        cwd: repo,
+        repoRoot: repo,
+        env: process.env,
+        sharedBrowser,
+      }),
+    ).rejects.toThrow(/symlink/i);
+    expect(Buffer.compare(fs.readFileSync(goldenPng), goldenBeforeBytes)).toBe(0);
+
+    // 9. Duplicate Golden IDs across directories MUST produce distinct candidate & report capture PNGs
+    const dupHtmlB = path.join(repo, "design", "app-b.html");
+    const dupGoldenB = path.join(repo, "design", "alt", "goldens", "app.png");
+    fs.mkdirSync(path.dirname(dupGoldenB), { recursive: true });
+    fs.writeFileSync(
+      dupHtmlB,
+      `<!doctype html><html><body style="margin:0;background:#1d4ed8;color:#fff;padding:24px;"><h1>Golden Alt</h1></body></html>`,
+    );
+    fs.copyFileSync(goldenPng, dupGoldenB);
+    const dupSpec = path.join(repo, "design", "dup-golden.yaml");
+    fs.writeFileSync(
+      dupSpec,
+      `threshold: 0.001
+entries:
+  - id: app
+    html: ./app.html
+    golden: ./goldens/app.png
+    viewport: 640x360
+    theme: dark
+  - id: app
+    html: ./app-b.html
+    golden: ./alt/goldens/app.png
+    viewport: 640x360
+    theme: dark
+`,
+      "utf8",
+    );
+    const dupOutDir = makeTempDir("dup-out");
+    const dupCmp = await runGoldenCompare({
+      specPath: "design/dup-golden.yaml",
+      thresholdOpt: null,
+      outDir: dupOutDir,
+      cwd: repo,
+      repoRoot: repo,
+      env: process.env,
+      sharedBrowser,
+    });
+    expect(dupCmp.results.length).toBe(2);
+    expect(dupCmp.results[0]!.candidate_png_path).not.toBe(dupCmp.results[1]!.candidate_png_path);
+    const dupJsonPath = path.join(dupOutDir, "dup-compare.json");
+    fs.writeFileSync(dupJsonPath, `${JSON.stringify(dupCmp)}\n`, "utf8");
+    const dupReportDir = makeTempDir("dup-report");
+    const dupReport = await runReportBundle({
+      fromJsonPath: dupJsonPath,
+      bundleDir: dupReportDir,
+      cwd: repo,
+      repoRoot: repo,
+    });
+    expect(dupReport.comparison_count).toBe(2);
+    const after1 = fs.readFileSync(path.join(dupReportDir, "captures", "app-after.png"));
+    const after2 = fs.readFileSync(path.join(dupReportDir, "captures", "app-2-after.png"));
+    expect(Buffer.compare(after1, after2)).not.toBe(0);
   });
 });

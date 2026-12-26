@@ -279,15 +279,18 @@ registerSubcommandHandler("golden", async (parsed, ctx, streams) => {
   const { runGoldenCompare, runGoldenPropose } = await import("../golden/index.js");
 
   if (sub === "compare") {
-    ensureNoExtraOptions(parsed, ["--spec", "--threshold"], {
+    ensureNoExtraOptions(parsed, ["--spec", "--threshold", "--out-dir"], {
       allowTarget: true,
       allowReceipt: true,
       maxPositionals: 1,
     });
 
+    const compareOutDir = parsed.options.get("--out-dir") ?? null;
     const res = await runGoldenCompare({
       specPath: parsed.options.get("--spec") ?? null,
       thresholdOpt: parsed.options.get("--threshold") ?? null,
+      outDir: compareOutDir,
+      receiptRequested: ctx.receiptRequested,
       cwd: ctx.cwd,
       repoRoot: ctx.repoRoot,
       env: ctx.env,
@@ -297,11 +300,17 @@ registerSubcommandHandler("golden", async (parsed, ctx, streams) => {
       ? `${JSON.stringify(res)}\n`
       : `bulgasari golden compare: ${res.verdict.toUpperCase()} — ${res.message}\n`;
 
+    const resolvedCompareOut =
+      compareOutDir !== null
+        ? (await import("node:path")).default.resolve(ctx.cwd, compareOutDir)
+        : null;
+
     return {
       operation: "golden-compare",
       verdict: res.verdict,
       counts: res.counts,
       summary: res.message,
+      ...(resolvedCompareOut !== null ? { artifact_ref: resolvedCompareOut } : {}),
       nativeOutput: nativeOut,
       exitCode: res.verdict === "pass" ? 0 : 1,
     };

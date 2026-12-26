@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Browser } from "playwright-core";
 import {
+  assertReceiptOutDirSafe,
   capturePageScene,
   closeBrowserSafely,
   EnvInconclusiveError,
@@ -19,6 +20,8 @@ import {
 import { BulgasariDomainError } from "../dna/errors.js";
 import { comparePngBuffers } from "./compare_png.js";
 import {
+  allocateUniqueSafeStem,
+  assertPathNotSymlink,
   assertStagingDirOutsideGoldens,
   discoverGoldensUnderDesign,
   GOLDEN_APPROVAL_TRAILER,
@@ -40,6 +43,8 @@ export interface GoldenCompareItemResult {
   readonly threshold: number;
   readonly baseline_sha256: string | null;
   readonly candidate_sha256: string | null;
+  readonly candidate_png_path?: string | null;
+  readonly diff_png_path?: string | null;
   readonly dimension_mismatch: boolean;
   readonly message: string;
 }
@@ -87,6 +92,8 @@ function resolveTmpRoot(): string {
 export async function runGoldenCompare(options: {
   readonly specPath: string | null;
   readonly thresholdOpt: string | null;
+  readonly outDir?: string | null;
+  readonly receiptRequested?: boolean;
   readonly cwd: string;
   readonly repoRoot: string | null;
   readonly env: NodeJS.ProcessEnv;
@@ -105,6 +112,21 @@ export async function runGoldenCompare(options: {
       );
     }
     threshold = parsed;
+  }
+
+  const usedStems = new Set<string>();
+  const entryStems = entries.map((e) => allocateUniqueSafeStem(e.id, usedStems));
+
+  let persistentOutDir: string | null = null;
+  if (options.outDir !== undefined && options.outDir !== null) {
+    const safeStaging = assertStagingDirOutsideGoldens(options.outDir, options.cwd);
+    const plannedFiles = entryStems.flatMap((stem) => [
+      `${stem}.candidate.png`,
+      `${stem}.diff.png`,
+    ]);
+    persistentOutDir = options.receiptRequested
+      ? assertReceiptOutDirSafe(safeStaging, options.cwd, options.repoRoot, plannedFiles)
+      : safeStaging;
   }
 
   if (entries.length === 0) {
@@ -155,7 +177,11 @@ export async function runGoldenCompare(options: {
 
   let ownedBrowser: Browser | null = null;
   let pool: ReusableContextPool | null = null;
-  const scratchDir = fs.mkdtempSync(path.join(resolveTmpRoot(), "bulgasari-golden-cmp-"));
+  const scratchDir =
+    persistentOutDir === null
+      ? fs.mkdtempSync(path.join(resolveTmpRoot(), "bulgasari-golden-cmp-"))
+      : null;
+  const workDir = persistentOutDir ?? scratchDir!;
   try {
     let browser: Browser;
     try {
@@ -177,10 +203,16 @@ export async function runGoldenCompare(options: {
       };
     }
 
+    if (persistentOutDir !== null) {
+      fs.mkdirSync(persistentOutDir, { recursive: true });
+    }
+
     pool = new ReusableContextPool(browser, options.env);
     const results: GoldenCompareItemResult[] = [];
 
-    for (const entry of entries) {
+    for (let idx = 0; idx < entries.length; idx++) {
+      const entry = entries[idx]!;
+      const safeId = entryStems[idx]!;
       let resolvedTarget: { url: string; displaySource: string };
       try {
         resolvedTarget = resolveCaptureTargetUrl(
@@ -204,7 +236,11 @@ export async function runGoldenCompare(options: {
 
       const vp = normalizeGoldenViewport(entry.viewport);
       const theme = entry.theme ?? "dark";
-      const candPath = path.join(scratchDir, `${entry.id.replace(/[^A-Za-z0-9._-]/g, "_")}.png`);
+      const candPath = path.join(
+        workDir,
+        persistentOutDir !== null ? `${safeId}.candidate.png` : `${safeId}.png`,
+      );
+      assertPathNotSymlink(candPath, `Candidate PNG output for '${entry.id}'`);
       let candBytes: Buffer;
       try {
         const lease = pool.canPoolContexts
@@ -242,8 +278,16 @@ export async function runGoldenCompare(options: {
       }
 
       const baseBytes = fs.readFileSync(entry.golden);
-      const cmp = comparePngBuffers(baseBytes, candBytes, false);
+      const writeDiff = persistentOutDir !== null;
+      const cmp = comparePngBuffers(baseBytes, candBytes, writeDiff);
       const relGolden = path.relative(baseDir, entry.golden).split(path.sep).join("/");
+
+      let diffPngPath: string | null = null;
+      if (persistentOutDir !== null && cmp.diffPngBytes !== null) {
+        diffPngPath = path.join(persistentOutDir, `${safeId}.diff.png`);
+        assertPathNotSymlink(diffPngPath, `Diff PNG output for '${entry.id}'`);
+        fs.writeFileSync(diffPngPath, cmp.diffPngBytes);
+      }
 
       const passed = !cmp.dimensionMismatch && cmp.diffRatio <= threshold;
       results.push({
@@ -256,6 +300,8 @@ export async function runGoldenCompare(options: {
         threshold,
         baseline_sha256: sha256Hex(baseBytes),
         candidate_sha256: sha256Hex(candBytes),
+        candidate_png_path: persistentOutDir !== null ? candPath : null,
+        diff_png_path: diffPngPath,
         dimension_mismatch: cmp.dimensionMismatch,
         message: cmp.dimensionMismatch
           ? `Dimension mismatch: baseline ${cmp.baselineDims.width}x${cmp.baselineDims.height} vs candidate ${cmp.candidateDims.width}x${cmp.candidateDims.height}`
@@ -286,10 +332,12 @@ export async function runGoldenCompare(options: {
   } finally {
     if (pool) await pool.closeAll();
     await closeBrowserSafely(ownedBrowser);
-    try {
-      fs.rmSync(scratchDir, { recursive: true, force: true });
-    } catch {
-      // Ignore temp cleanup failure
+    if (scratchDir !== null) {
+      try {
+        fs.rmSync(scratchDir, { recursive: true, force: true });
+      } catch {
+        // Ignore temp cleanup failure
+      }
     }
   }
 }
@@ -354,13 +402,15 @@ export async function runGoldenPropose(options: {
       diff_ratio: number | null;
     }> = [];
 
+    const usedStems = new Set<string>();
     for (const entry of entries) {
       const resolvedTarget = resolveCaptureTargetUrl(
         { htmlPath: entry.html ?? null, targetUrl: entry.url ?? null },
         baseDir,
       );
-      const safeId = entry.id.replace(/[^A-Za-z0-9._-]/g, "_");
+      const safeId = allocateUniqueSafeStem(entry.id, usedStems);
       const candidatePngPath = path.join(stagingDir, `${safeId}.candidate.png`);
+      assertPathNotSymlink(candidatePngPath, `Candidate PNG output for '${entry.id}'`);
       const vp = normalizeGoldenViewport(entry.viewport);
       const theme = entry.theme ?? "dark";
 
@@ -395,12 +445,14 @@ export async function runGoldenPropose(options: {
         const baseBytes = fs.readFileSync(entry.golden);
         baselineSha = sha256Hex(baseBytes);
         const stagedBaselineCopy = path.join(stagingDir, `${safeId}.baseline.png`);
+        assertPathNotSymlink(stagedBaselineCopy, `Baseline copy output for '${entry.id}'`);
         fs.writeFileSync(stagedBaselineCopy, baseBytes);
 
         const cmp = comparePngBuffers(baseBytes, candBytes, true);
         diffRatio = cmp.diffRatio;
         if (cmp.diffPngBytes) {
           diffPngPath = path.join(stagingDir, `${safeId}.diff.png`);
+          assertPathNotSymlink(diffPngPath, `Diff PNG output for '${entry.id}'`);
           fs.writeFileSync(diffPngPath, cmp.diffPngBytes);
         }
       }
@@ -422,11 +474,9 @@ export async function runGoldenPropose(options: {
       required_commit_trailer: GOLDEN_APPROVAL_TRAILER,
       proposals,
     };
-    fs.writeFileSync(
-      path.join(stagingDir, "proposal.json"),
-      `${JSON.stringify(doc, null, 2)}\n`,
-      "utf8",
-    );
+    const proposalJsonPath = path.join(stagingDir, "proposal.json");
+    assertPathNotSymlink(proposalJsonPath, "proposal.json output");
+    fs.writeFileSync(proposalJsonPath, `${JSON.stringify(doc, null, 2)}\n`, "utf8");
     return doc;
   } finally {
     if (pool) await pool.closeAll();

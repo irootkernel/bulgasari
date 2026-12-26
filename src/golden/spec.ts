@@ -126,14 +126,72 @@ export function loadGoldenEntries(
   };
 }
 
+function realpathNative(p: string): string {
+  const fn = (fs.realpathSync as typeof fs.realpathSync & { native?: typeof fs.realpathSync })
+    .native;
+  return fn ? fn(p) : fs.realpathSync(p);
+}
+
+function canonicalizeWithMissingTail(absPath: string): string {
+  let cur = path.resolve(absPath);
+  const tail: string[] = [];
+  while (true) {
+    try {
+      const real = realpathNative(cur);
+      return tail.length === 0 ? real : path.join(real, ...tail.reverse());
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw err;
+      }
+      const parent = path.dirname(cur);
+      if (parent === cur) {
+        return path.resolve(absPath);
+      }
+      tail.push(path.basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+export function assertPathNotSymlink(filePath: string, label: string): void {
+  try {
+    if (fs.lstatSync(filePath).isSymbolicLink()) {
+      throw new BulgasariDomainError("SYMLINK_UNSAFE", `${label} is a symlink: ${filePath}`);
+    }
+  } catch (err) {
+    if (err instanceof BulgasariDomainError) throw err;
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw err;
+    }
+  }
+}
+
+export function allocateUniqueSafeStem(rawId: string, used: Set<string>): string {
+  const base = rawId.replace(/[^A-Za-z0-9._-]/g, "_") || "item";
+  const baseKey = base.toLowerCase();
+  if (!used.has(baseKey)) {
+    used.add(baseKey);
+    return base;
+  }
+  let suffix = 2;
+  while (used.has(`${baseKey}-${suffix}`)) {
+    suffix++;
+  }
+  used.add(`${baseKey}-${suffix}`);
+  return `${base}-${suffix}`;
+}
+
 export function assertStagingDirOutsideGoldens(rawOutDir: string, cwd: string): string {
-  const abs = path.isAbsolute(rawOutDir) ? rawOutDir : path.resolve(cwd, rawOutDir);
-  const segments = abs.split(path.sep).map((s) => s.toLowerCase());
-  if (segments.includes("goldens")) {
+  const abs = path.isAbsolute(rawOutDir) ? path.resolve(rawOutDir) : path.resolve(cwd, rawOutDir);
+  const rawSegments = abs.split(path.sep).map((s) => s.toLowerCase());
+  const canonAbs = canonicalizeWithMissingTail(abs);
+  const canonSegments = canonAbs.split(path.sep).map((s) => s.toLowerCase());
+  if (rawSegments.includes("goldens") || canonSegments.includes("goldens")) {
     throw new BulgasariDomainError(
       "USAGE_ERROR",
       `bulgasari golden propose refuses to write inside '**/goldens/**' (${rawOutDir}); stage proposals in an external or non-golden staging directory and promote only with Master's ${GOLDEN_APPROVAL_TRAILER} approval`,
     );
   }
-  return abs;
+  assertPathNotSymlink(abs, "--out-dir");
+  return canonAbs;
 }

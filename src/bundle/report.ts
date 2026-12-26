@@ -7,7 +7,11 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BulgasariCritiqueV1, XrayFinding } from "../critique/types.js";
 import { BulgasariDomainError } from "../dna/errors.js";
-import type { BulgasariGoldenCompareV1, BulgasariGoldenProposeV1 } from "../golden/index.js";
+import {
+  allocateUniqueSafeStem,
+  type BulgasariGoldenCompareV1,
+  type BulgasariGoldenProposeV1,
+} from "../golden/index.js";
 import {
   type ComparisonPairView,
   REPORT_CSS,
@@ -26,6 +30,37 @@ export interface BulgasariReportV1 {
   readonly verdict: "pass" | "fail" | "blocked" | "proposal";
   readonly finding_count: number;
   readonly comparison_count: number;
+}
+
+function resolveRegularReportImage(
+  rawPath: string,
+  searchRoots: readonly string[],
+  label: string,
+): string {
+  const candidates = path.isAbsolute(rawPath)
+    ? [rawPath]
+    : searchRoots.map((root) => path.resolve(root, rawPath));
+
+  for (const candidate of candidates) {
+    let st: fs.Stats;
+    try {
+      st = fs.lstatSync(candidate);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        continue;
+      }
+      throw err;
+    }
+    if (st.isSymbolicLink()) {
+      throw new BulgasariDomainError("SYMLINK_UNSAFE", `${label} is a symlink: ${candidate}`);
+    }
+    if (!st.isFile()) {
+      throw new BulgasariDomainError("USAGE_ERROR", `${label} is not a regular file: ${candidate}`);
+    }
+    return candidate;
+  }
+
+  throw new BulgasariDomainError("USAGE_ERROR", `${label} not found: ${rawPath}`);
 }
 
 export async function runReportBundle(options: {
@@ -80,27 +115,59 @@ export async function runReportBundle(options: {
   } else if (sourceSchema === "bulgasari.golden-compare/v1") {
     const gcmp = inputDoc as unknown as BulgasariGoldenCompareV1;
     verdict = gcmp.verdict;
+    const fromDir = path.dirname(absFrom);
+    const usedCompareStems = new Set<string>();
     for (const item of gcmp.results) {
-      const goldenAbs = path.resolve(baseDir, item.golden_path);
-      if (fs.existsSync(goldenAbs) && fs.lstatSync(goldenAbs).isFile()) {
-        const safeId = item.id.replace(/[^A-Za-z0-9._-]/g, "_");
-        const destName = `${safeId}-baseline.png`;
-        fs.copyFileSync(goldenAbs, path.join(resolvedBundleDir, "captures", destName));
-        comparisons.push({
-          id: safeId,
-          label: `${item.id} (${item.status.toUpperCase()}, diff_ratio=${item.diff_ratio})`,
-          beforeRel: `./captures/${destName}`,
-          afterRel: `./captures/${destName}`,
-          diffRel: null,
-          diffRatio: item.diff_ratio,
-        });
+      if (item.status === "missing") continue;
+      const safeId = allocateUniqueSafeStem(item.id, usedCompareStems);
+      const goldenAbs = resolveRegularReportImage(
+        item.golden_path,
+        [baseDir, fromDir],
+        `Golden baseline image for '${item.id}'`,
+      );
+      if (typeof item.candidate_png_path !== "string" || item.candidate_png_path.trim().length === 0) {
+        throw new BulgasariDomainError(
+          "USAGE_ERROR",
+          `bulgasari.golden-compare/v1 item '${item.id}' is missing candidate_png_path; re-run 'bulgasari golden compare --out-dir <dir> --json' (or 'bulgasari golden propose --out-dir <dir>') so Before/After bundles preserve distinct baseline and candidate PNGs`,
+        );
       }
+      const candidateAbs = resolveRegularReportImage(
+        item.candidate_png_path,
+        [fromDir, baseDir],
+        `Candidate image for '${item.id}'`,
+      );
+      const beforeName = `${safeId}-before.png`;
+      const afterName = `${safeId}-after.png`;
+      fs.copyFileSync(goldenAbs, path.join(resolvedBundleDir, "captures", beforeName));
+      fs.copyFileSync(candidateAbs, path.join(resolvedBundleDir, "captures", afterName));
+
+      let diffRel: string | null = null;
+      if (typeof item.diff_png_path === "string" && item.diff_png_path.trim().length > 0) {
+        const diffAbs = resolveRegularReportImage(
+          item.diff_png_path,
+          [fromDir, baseDir],
+          `Diff image for '${item.id}'`,
+        );
+        const diffName = `${safeId}-diff.png`;
+        fs.copyFileSync(diffAbs, path.join(resolvedBundleDir, "captures", diffName));
+        diffRel = `./captures/${diffName}`;
+      }
+
+      comparisons.push({
+        id: safeId,
+        label: `${item.id} (${item.status.toUpperCase()}, diff_ratio=${item.diff_ratio})`,
+        beforeRel: `./captures/${beforeName}`,
+        afterRel: `./captures/${afterName}`,
+        diffRel,
+        diffRatio: item.diff_ratio,
+      });
     }
   } else if (sourceSchema === "bulgasari.golden-propose/v1") {
     const prop = inputDoc as unknown as BulgasariGoldenProposeV1;
     verdict = "proposal";
+    const usedCompareStems = new Set<string>();
     for (const p of prop.proposals) {
-      const safeId = p.id.replace(/[^A-Za-z0-9._-]/g, "_");
+      const safeId = allocateUniqueSafeStem(p.id, usedCompareStems);
       let afterRel = "";
       if (fs.existsSync(p.candidate_png_path)) {
         const afterName = `${safeId}-after.png`;

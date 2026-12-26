@@ -42,7 +42,7 @@ const HELP_TOPICS: Readonly<Record<string, string>> = {
   ].join("\n"),
   golden: [
     "Usage:",
-    "  bulgasari golden compare [-C <repo>] [--spec <golden.yaml>] [--threshold 0.001] [--json] [--receipt-json] [--receipt-file <abs-path>]",
+    "  bulgasari golden compare [-C <repo>] [--spec <golden.yaml>] [--threshold 0.001] [--out-dir <dir>] [--json] [--receipt-json] [--receipt-file <abs-path>]",
     "  bulgasari golden propose [-C <repo>] [--spec <golden.yaml>] --out-dir <staging-dir> [--json]",
     "",
     "Verify renders against committed design/**/goldens/*.png or stage non-overwriting Golden proposals.",

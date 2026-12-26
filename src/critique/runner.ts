@@ -85,6 +85,21 @@ export async function runCritiqueCommand(options: {
       ? options.captureDir
       : path.resolve(baseDir, options.captureDir);
     scene = loadCapturedSceneFromDir(absCap);
+    if (scene.environment?.fonts_ready === false) {
+      return {
+        schema: "bulgasari.critique/v1",
+        verdict: "blocked",
+        reason_code: "ENV_INCONCLUSIVE",
+        target: {
+          source: options.captureDir,
+          viewport: scene.viewport,
+          theme: scene.theme,
+        },
+        counts: { blocking: 0, warnings: 0, total_checked: 0 },
+        findings: [],
+        message: "ENV_INCONCLUSIVE: Captured scene reported fonts_ready=false",
+      };
+    }
   } else {
     try {
       const resolved = resolveCaptureTargetUrl(

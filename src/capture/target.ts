@@ -3,6 +3,7 @@
  * and saved capture snapshot loader (`src/capture/target.ts`).
  */
 
+import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -139,4 +140,268 @@ export function loadCapturedSceneFromDir(captureDir: string): CapturedScene {
     throw new BulgasariDomainError("SCHEMA_ERROR", `Invalid captured DOM scene JSON in ${snapPath}`);
   }
   return parsed;
+}
+
+const DARWIN_KOREAN_FONT_CANDIDATES = [
+  "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+  "/Library/Fonts/PretendardVariable.ttf",
+  "/System/Library/Fonts/Supplemental/AppleGothic.ttf",
+] as const;
+
+const DARWIN_LATIN_FONT_CANDIDATES = [
+  "/System/Library/Fonts/SFNS.ttf",
+  "/System/Library/Fonts/Helvetica.ttc",
+  "/System/Library/Fonts/Supplemental/Arial.ttf",
+] as const;
+
+function realpathNative(p: string): string {
+  const fn = (fs.realpathSync as typeof fs.realpathSync & { native?: typeof fs.realpathSync })
+    .native;
+  return fn ? fn(p) : fs.realpathSync(p);
+}
+
+function canonicalizeWithMissingTail(absPath: string): string {
+  let cur = path.resolve(absPath);
+  const tail: string[] = [];
+  while (true) {
+    try {
+      const real = realpathNative(cur);
+      return tail.length === 0 ? real : path.join(real, ...tail.reverse());
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw err;
+      }
+      const parent = path.dirname(cur);
+      if (parent === cur) {
+        return path.resolve(absPath);
+      }
+      tail.push(path.basename(cur));
+      cur = parent;
+    }
+  }
+}
+
+function getSanitizedCaptureGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of [
+    "GIT_DIR",
+    "GIT_COMMON_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  ]) {
+    delete env[key];
+  }
+  env.GIT_OPTIONAL_LOCKS = "0";
+  return env;
+}
+
+export function assertReceiptOutDirSafe(
+  outDir: string,
+  cwd: string,
+  repoRoot: string | null,
+  plannedRelFiles?: readonly string[],
+): string {
+  const rawAbs = path.isAbsolute(outDir) ? path.normalize(outDir) : path.resolve(cwd, outDir);
+  const canonOutDir = canonicalizeWithMissingTail(rawAbs);
+  if (repoRoot === null) {
+    return canonOutDir;
+  }
+
+  const relNative = path.relative(repoRoot, canonOutDir);
+  const relPosix = relNative.split(path.sep).join("/");
+  if (relPosix === ".." || relPosix.startsWith("../") || path.isAbsolute(relNative)) {
+    return canonOutDir;
+  }
+  if (relPosix === "" || relPosix === ".git" || relPosix.startsWith(".git/")) {
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
+      `--out-dir (${canonOutDir}) must resolve outside repository worktree (${repoRoot}) or inside a gitignored directory when TIDE-2 receipts are active`,
+    );
+  }
+
+  const segments = relPosix.split("/").filter(Boolean);
+  let walk = repoRoot;
+  for (const seg of segments) {
+    walk = path.join(walk, seg);
+    try {
+      const st = fs.lstatSync(walk);
+      if (st.isSymbolicLink()) {
+        throw new BulgasariDomainError(
+          "SYMLINK_UNSAFE",
+          `--out-dir path component inside repository is a symlink: ${walk}`,
+        );
+      }
+    } catch (err) {
+      if (err instanceof BulgasariDomainError) throw err;
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        break;
+      }
+      throw err;
+    }
+  }
+
+  const gitEnv = getSanitizedCaptureGitEnv();
+  const tracked = spawnSync("git", ["-C", repoRoot, "ls-files", "-z", "--", relPosix], {
+    env: gitEnv,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  if (tracked.status !== 0) {
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
+      `Failed to verify Git tracking status for --out-dir (${canonOutDir})`,
+    );
+  }
+  if (tracked.stdout && tracked.stdout.byteLength > 0) {
+    throw new BulgasariDomainError(
+      "USAGE_ERROR",
+      `--out-dir (${canonOutDir}) contains tracked files inside repository worktree (${repoRoot}) and cannot be used when TIDE-2 receipts are active`,
+    );
+  }
+
+  const filesToCheck =
+    plannedRelFiles && plannedRelFiles.length > 0
+      ? plannedRelFiles
+      : ["__bulgasari_probe__.png", "__bulgasari_probe__.json"];
+  for (const relFile of filesToCheck) {
+    const res = spawnSync(
+      "git",
+      ["-C", repoRoot, "check-ignore", "-q", "--", `${relPosix}/${relFile}`],
+      { env: gitEnv, stdio: ["ignore", "ignore", "ignore"] },
+    );
+    if (res.status !== 0) {
+      throw new BulgasariDomainError(
+        "USAGE_ERROR",
+        `--out-dir (${canonOutDir}) must resolve outside repository worktree (${repoRoot}) or ignore output file '${relFile}' when TIDE-2 receipts are active`,
+      );
+    }
+  }
+
+  return canonOutDir;
+}
+
+const LINUX_KO_FONT_RE =
+  /(?:noto.*(?:cjk|kr)|nanum|pretendard|applesdgothic|applegothic|malgun|unbatang|undotum|baekmuk|sourcehansa|spoqa|ibmplexsanskr)/i;
+const FONT_EXT_RE = /\.(?:ttf|otf|ttc)$/i;
+
+function scanLinuxFontStack(roots: readonly string[]): {
+  koFont: string | null;
+  latinFont: string | null;
+} {
+  let koFont: string | null = null;
+  let latinFont: string | null = null;
+  const walk = (dir: string, depth: number): void => {
+    if (depth > 3 || (koFont && latinFont)) return;
+    let entries: string[];
+    try {
+      entries = fs.readdirSync(dir);
+    } catch {
+      return;
+    }
+    for (const name of entries) {
+      if (koFont && latinFont) return;
+      const full = path.join(dir, name);
+      try {
+        const st = fs.lstatSync(full);
+        if (st.isSymbolicLink()) continue;
+        if (st.isDirectory()) {
+          walk(full, depth + 1);
+        } else if (st.isFile() && FONT_EXT_RE.test(name)) {
+          if (LINUX_KO_FONT_RE.test(name)) {
+            koFont = koFont ?? full;
+          } else {
+            latinFont = latinFont ?? full;
+          }
+        }
+      } catch {
+        // Ignore unreadable entry
+      }
+    }
+  };
+  for (const root of roots) {
+    walk(root, 0);
+  }
+  return { koFont, latinFont };
+}
+
+export function checkHostFontStackReadiness(env: NodeJS.ProcessEnv = process.env): {
+  ready: boolean;
+  detail: string;
+} {
+  const override = env.BULGASARI_FONT_PATHS?.trim();
+  if (override) {
+    if (override === "__missing__") {
+      return {
+        ready: false,
+        detail: "Host Korean/Latin font stack unavailable (BULGASARI_FONT_PATHS=__missing__)",
+      };
+    }
+    const entries = override
+      .split(path.delimiter)
+      .map((item) => item.trim())
+      .filter(Boolean);
+    const matched = entries.find((item) => {
+      try {
+        return fs.existsSync(item);
+      } catch {
+        return false;
+      }
+    });
+    if (matched) {
+      return {
+        ready: true,
+        detail: `Configured font stack available (${path.basename(matched)})`,
+      };
+    }
+    return {
+      ready: false,
+      detail: `Configured BULGASARI_FONT_PATHS entries not found (${override})`,
+    };
+  }
+
+  if (process.platform === "darwin") {
+    const koFont = DARWIN_KOREAN_FONT_CANDIDATES.find((candidate) => {
+      try {
+        return fs.existsSync(candidate);
+      } catch {
+        return false;
+      }
+    });
+    const latinFont = DARWIN_LATIN_FONT_CANDIDATES.find((candidate) => {
+      try {
+        return fs.existsSync(candidate);
+      } catch {
+        return false;
+      }
+    });
+    if (koFont && latinFont) {
+      return {
+        ready: true,
+        detail: `System Korean/Latin font stack available (${path.basename(koFont)}, ${path.basename(latinFont)})`,
+      };
+    }
+    const missingParts: string[] = [];
+    if (!koFont) missingParts.push("Korean");
+    if (!latinFont) missingParts.push("Latin");
+    return {
+      ready: false,
+      detail: `System ${missingParts.join(" and ")} font stack could not be verified`,
+    };
+  }
+
+  const { koFont, latinFont } = scanLinuxFontStack(["/usr/share/fonts", "/usr/local/share/fonts"]);
+  if (koFont && latinFont) {
+    return {
+      ready: true,
+      detail: `System Korean/Latin font stack available (${path.basename(koFont)}, ${path.basename(latinFont)})`,
+    };
+  }
+  const missingParts: string[] = [];
+  if (!koFont) missingParts.push("Korean");
+  if (!latinFont) missingParts.push("Latin");
+  return {
+    ready: false,
+    detail: `System ${missingParts.join(" and ")} font files could not be verified under /usr/share/fonts`,
+  };
 }

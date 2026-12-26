@@ -4,7 +4,7 @@ All notable release changes to **Bulgasari** (`bulgasari` CLI and paired `$use-b
 
 ## v0.1.0 - Unreleased
 
-### Added (Stage 1 Web Design Amplification & `Haeryong` Companion MVP)
+### Added
 
 - **`TIDE v1.0` CLI, Introspection & Untracked-Clean `TIDE-2` Receipts (`bulgasari version`, `doctor`, `clean`)**: Option-position-independent `TIDE-CLI` parser, bare-SemVer `version --json`, zero-access 6-surface `version --contract --json` (`0` MCP, Stage 1's 5 capabilities, build-embedded `tide-tree-sha256/v1` skill digest), zero-write `doctor` (`tide.doctor/v1` with `checks[].summary`, `remediation[]`, and `bulgasari v0.1.0 — <status> (service: n/a)` human output), selector-guarded `clean` (`workspace` & `global`), `tide.error/v1` (`<= 512` B message cap), zero-object-write scratch `tree_oid`, pre/post-run untracked-clean guard (`WORKTREE_DIRTY`), and `lstat` (`0700`) + `fs.linkSync` (`0600`) atomic receipt sidecars verified against `tide check` `v0.1.0`.
 - **Design DNA Extraction & Archetype Packs (`bulgasari extract-style`)**: Pure zero-Playwright domain core (`src/dna/`) implementing exact sRGB -> OKLab -> OKLCH and APCA `0.0.98G-4g` (`Lc`) perceptual contrast math, Draft 2020-12 `bulgasari.tokens/v1` validation, concentric border-radius (`R_outer = R_inner + padding`) & spacing-grid synthesis from rendered Computed CSS, and 4 built-in archetypes (`cockpit-dense`, `consumer-clean`, `editorial-calm`, `game-tactile`).

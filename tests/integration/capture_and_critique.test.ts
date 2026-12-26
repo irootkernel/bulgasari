@@ -192,5 +192,201 @@ describe("Playwright 1x-reused capture, Designer X-Ray live DOM critique, and TI
     const blockedReceipt = JSON.parse(stdout);
     expect(blockedReceipt.verdict).toBe("blocked");
     expect(blockedReceipt.summary.startsWith("ENV_INCONCLUSIVE")).toBe(true);
+
+    // Allow gitignored in-repo `--out-dir` for `capture --receipt-json` and reject non-ignored in-repo `--out-dir`
+    fs.writeFileSync(path.join(repo, ".gitignore"), "scratch/\n", "utf8");
+    spawnSync("git", ["-C", repo, "add", ".gitignore"], { env });
+    spawnSync("git", ["-C", repo, "commit", "-q", "-m", "Ignore scratch output"], { env });
+
+    stdout = "";
+    stderr = "";
+    const ignoredCapCode = await runCliAsync(
+      ["capture", "-C", repo, "--html", "clean.html", "--out-dir", path.join(repo, "scratch", "cap"), "--receipt-json"],
+      {
+        writeStdout: (c) => {
+          stdout += c;
+        },
+        writeStderr: (c) => {
+          stderr += c;
+        },
+      },
+      { cwd: repo },
+    );
+    expect(ignoredCapCode).toBe(0);
+    expect(stderr).toBe("");
+    const ignoredCapReceipt = JSON.parse(stdout);
+    expect(ignoredCapReceipt.verdict).toBe("pass");
+    expect(ignoredCapReceipt.artifact_ref).toBeNull();
+
+    stdout = "";
+    stderr = "";
+    const unignoredCapCode = await runCliAsync(
+      ["capture", "-C", repo, "--html", "clean.html", "--out-dir", path.join(repo, "unignored-cap"), "--receipt-json"],
+      {
+        writeStdout: (c) => {
+          stdout += c;
+        },
+        writeStderr: (c) => {
+          stderr += c;
+        },
+      },
+      { cwd: repo },
+    );
+    expect(unignoredCapCode).toBe(2);
+    expect(JSON.parse(stdout).error.code).toBe("INVALID_USAGE");
+
+    // Negated .gitignore rule for actual output filename (`!scratch/capture-manifest.json`) MUST fail closed before writing
+    fs.writeFileSync(path.join(repo, ".gitignore"), "scratch/*\n!scratch/capture-manifest.json\n", "utf8");
+    spawnSync("git", ["-C", repo, "add", ".gitignore"], { env });
+    spawnSync("git", ["-C", repo, "commit", "-q", "-m", "Unignore capture manifest"], { env });
+    stdout = "";
+    stderr = "";
+    const negatedCapCode = await runCliAsync(
+      ["capture", "-C", repo, "--html", "clean.html", "--out-dir", path.join(repo, "scratch"), "--receipt-json"],
+      {
+        writeStdout: (c) => {
+          stdout += c;
+        },
+        writeStderr: (c) => {
+          stderr += c;
+        },
+      },
+      { cwd: repo },
+    );
+    expect(negatedCapCode).toBe(2);
+    expect(JSON.parse(stdout).error.code).toBe("INVALID_USAGE");
+    expect(fs.existsSync(path.join(repo, "scratch", "capture-manifest.json"))).toBe(false);
+    fs.writeFileSync(path.join(repo, ".gitignore"), "scratch/\n", "utf8");
+    spawnSync("git", ["-C", repo, "add", ".gitignore"], { env });
+    spawnSync("git", ["-C", repo, "commit", "-q", "-m", "Restore scratch ignore"], { env });
+
+    // Missing host font stack: doctor reports `warn`/`degraded` (exit 0), while critique/capture emit `ENV_INCONCLUSIVE` (exit 1)
+    const missingFontEnv = { ...process.env, BULGASARI_FONT_PATHS: "__missing__" };
+    stdout = "";
+    stderr = "";
+    const docFontCode = await runCliAsync(
+      ["doctor", "--json"],
+      {
+        writeStdout: (c) => {
+          stdout += c;
+        },
+        writeStderr: (c) => {
+          stderr += c;
+        },
+      },
+      { cwd: repo, env: missingFontEnv },
+    );
+    expect(docFontCode).toBe(0);
+    const docFont = JSON.parse(stdout);
+    expect(docFont.status).toBe("degraded");
+    expect(docFont.checks.find((c: { id: string }) => c.id === "fonts.korean_latin_stack")?.status).toBe("warn");
+
+    stdout = "";
+    const critFontCode = await runCliAsync(
+      ["critique", "-C", repo, "--html", "clean.html", "--receipt-json"],
+      {
+        writeStdout: (c) => {
+          stdout += c;
+        },
+        writeStderr: (c) => {
+          stderr += c;
+        },
+      },
+      { cwd: repo, env: missingFontEnv },
+    );
+    expect(critFontCode).toBe(1);
+    const critFontReceipt = JSON.parse(stdout);
+    expect(critFontReceipt.verdict).toBe("blocked");
+    expect(critFontReceipt.summary.startsWith("ENV_INCONCLUSIVE")).toBe(true);
+
+    stdout = "";
+    const capFontCode = await runCliAsync(
+      ["capture", "-C", repo, "--html", "clean.html", "--out-dir", path.join(repo, "scratch", "cap-font"), "--receipt-json"],
+      {
+        writeStdout: (c) => {
+          stdout += c;
+        },
+        writeStderr: (c) => {
+          stderr += c;
+        },
+      },
+      { cwd: repo, env: missingFontEnv },
+    );
+    expect(capFontCode).toBe(1);
+    const capFontReceipt = JSON.parse(stdout);
+    expect(capFontReceipt.verdict).toBe("blocked");
+    expect(capFontReceipt.summary.startsWith("ENV_INCONCLUSIVE")).toBe(true);
+
+    // Broken @font-face in rendered HTML -> ENV_INCONCLUSIVE (exit 1)
+    const brokenFontDir = makeTempDir("broken-font");
+    const brokenFontHtml = path.join(brokenFontDir, "broken-font.html");
+    fs.writeFileSync(
+      brokenFontHtml,
+      `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><style>
+@font-face { font-family: "BrokenTestFont"; src: url("./missing-font.woff2") format("woff2"); }
+body { margin: 0; padding: 24px; background: #12151c; color: #f2f5fa; font-family: "BrokenTestFont", sans-serif; }
+</style></head><body><h1>폰트 로딩 실패 테스트</h1></body></html>`,
+      "utf8",
+    );
+    const brokenFontCrit = await runCritiqueCommand({
+      htmlPath: brokenFontHtml,
+      targetUrl: null,
+      captureDir: null,
+      tokensPath: null,
+      viewportOpt: "800x600",
+      themeOpt: "dark",
+      strict: false,
+      cwd: brokenFontDir,
+      repoRoot: null,
+      env: process.env,
+      sharedBrowser,
+    });
+    expect(brokenFontCrit.verdict).toBe("blocked");
+    expect(brokenFontCrit.reason_code).toBe("ENV_INCONCLUSIVE");
+
+    // Saved capture with fonts_ready: false -> ENV_INCONCLUSIVE
+    const badSnapDir = makeTempDir("bad-snap");
+    const snapJsonPath = path.join(badSnapDir, "dom-snapshot.json");
+    fs.writeFileSync(
+      snapJsonPath,
+      JSON.stringify({
+        source: "fixture.html",
+        viewport: { width: 800, height: 600 },
+        theme: "dark",
+        ui_state: "default",
+        environment: {
+          browser_name: "chromium",
+          browser_version: "0.0",
+          platform: "darwin/arm64",
+          locale: "ko-KR",
+          reduced_motion: "reduce",
+          device_scale_factor: 1,
+          viewport: { width: 800, height: 600 },
+          theme: "dark",
+          ui_state: "default",
+          fonts_ready: false,
+          fonts_count: 0,
+          blocked_external_requests: 0,
+          manifest_sha256: "0".repeat(64),
+        },
+        nodes: [],
+      }),
+      "utf8",
+    );
+    const badSnapCrit = await runCritiqueCommand({
+      htmlPath: null,
+      targetUrl: null,
+      captureDir: badSnapDir,
+      tokensPath: null,
+      viewportOpt: null,
+      themeOpt: null,
+      strict: false,
+      cwd: badSnapDir,
+      repoRoot: null,
+      env: process.env,
+    });
+    expect(badSnapCrit.verdict).toBe("blocked");
+    expect(badSnapCrit.reason_code).toBe("ENV_INCONCLUSIVE");
   });
 });

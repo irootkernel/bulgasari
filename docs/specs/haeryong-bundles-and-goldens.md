@@ -32,9 +32,9 @@ Generated bundles MUST satisfy **all six wire invariants** (enforced by `src/bun
 ## 3. Immutable Golden Defense (`Concept Frame != Golden`)
 
 1. **Concept frames are never Goldens:** Pre-backend mockups or `variants` studio captures express visual direction only; only deterministic captures of the real product renderer approved by Master may enter `design/**/goldens/*.png`.
-2. **`bulgasari golden compare`:** Computes pixel diff ratio (`pixelmatch`-equivalent perceptual YIQ delta threshold `0.1`, anti-aliasing aware) and bounding-box layout drift against `design/**/goldens/*.png`:
-   - `diff_ratio <= threshold` (default `0.001`) and zero blocking geometry shift -> `verdict: "pass"`, `exit 0`.
-   - `diff_ratio > threshold` or dimension mismatch -> `verdict: "fail"`, `exit 1`.
+2. **`bulgasari golden compare`:** Computes pixel diff ratio (`pixelmatch`-equivalent perceptual YIQ delta threshold `0.1`, anti-aliasing aware) and image dimension parity against `design/**/goldens/*.png`:
+   - `diff_ratio <= threshold` (default `0.001`) and matching image dimensions (`dimension_mismatch == false`) -> `verdict: "pass"`, `exit 0`.
+   - `diff_ratio > threshold` or dimension mismatch (`dimension_mismatch == true`) -> `verdict: "fail"`, `exit 1`.
    - Missing baseline directory or missing baseline PNG -> `verdict: "blocked"`, `reason_code: "GOLDEN_MISSING"`, `exit 1`.
 3. **`bulgasari golden propose --out-dir <staging-dir>`:** Writes candidate PNGs, side-by-side diff PNGs, and `proposal.json` (`sha256` preimage & candidate digests) exclusively to `<staging-dir>`. Any `--out-dir` resolving inside `**/goldens/**` is rejected (`exit 2`, `INVALID_USAGE`).
 4. **Commit-gate trailer enforcement:** Aquarium's `receipt_gate.py` blocks any Git commit touching `**/goldens/**` unless the commit message includes `Aquarium-Golden-Approval: <decision-ref>`.

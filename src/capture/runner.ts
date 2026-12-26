@@ -17,6 +17,8 @@ import {
 } from "./browser.js";
 import { collectPageDomNodes } from "./dom_probe.js";
 import {
+  assertReceiptOutDirSafe,
+  checkHostFontStackReadiness,
   computeEnvironmentManifestHash,
   parseViewportSpec,
   resolveCaptureTargetUrl,
@@ -65,6 +67,11 @@ export async function capturePageScene(
   const locale = options.locale ?? "ko-KR";
   const dsf = options.deviceScaleFactor ?? 1;
   const env = options.env ?? process.env;
+
+  const hostFonts = checkHostFontStackReadiness(env);
+  if (!hostFonts.ready) {
+    throw new EnvInconclusiveError(hostFonts.detail);
+  }
 
   let ownedBrowser: Browser | null = null;
   let ownedContext: BrowserContext | null = null;
@@ -153,18 +160,40 @@ export async function capturePageScene(
           );
           let fontsReady = true;
           let fontsCount = 0;
+          const failedFonts: string[] = [];
           try {
             if (document.fonts) {
               await document.fonts.ready;
               fontsCount = (document.fonts as unknown as { size?: number }).size ?? 0;
+              if (typeof (document.fonts as unknown as Iterable<unknown>)[Symbol.iterator] === "function") {
+                for (const face of document.fonts as unknown as Iterable<{
+                  status?: string;
+                  family?: string;
+                }>) {
+                  if (face && face.status === "error") {
+                    failedFonts.push(face.family ?? "unknown");
+                  }
+                }
+              }
+              if (failedFonts.length > 0) {
+                fontsReady = false;
+              }
             }
           } catch {
             fontsReady = false;
           }
-          return { fontsReady, fontsCount };
+          return { fontsReady, fontsCount, failedFonts };
         },
         { state: uiState, themeName: theme },
       );
+
+      if (!fontInfo.fontsReady) {
+        throw new EnvInconclusiveError(
+          fontInfo.failedFonts.length > 0
+            ? `Required font face(s) failed to load: ${fontInfo.failedFonts.join(", ")}`
+            : "Document font readiness check failed",
+        );
+      }
 
       const nodes = await collectPageDomNodes(page);
 
@@ -268,21 +297,6 @@ export async function runCaptureCommand(options: {
   readonly env: NodeJS.ProcessEnv;
   readonly sharedBrowser?: Browser | null;
 }): Promise<CaptureArtifactManifest> {
-  const resolvedOutDir = path.isAbsolute(options.outDir)
-    ? options.outDir
-    : path.resolve(options.cwd, options.outDir);
-
-  if (
-    options.receiptRequested &&
-    options.repoRoot !== null &&
-    (resolvedOutDir === options.repoRoot || resolvedOutDir.startsWith(`${options.repoRoot}/`))
-  ) {
-    throw new BulgasariDomainError(
-      "USAGE_ERROR",
-      `--out-dir (${resolvedOutDir}) must resolve outside repository worktree (${options.repoRoot}) when TIDE-2 receipts are active`,
-    );
-  }
-
   const baseDir = options.repoRoot ?? options.cwd;
   const jobs: Array<{
     id: string;
@@ -291,7 +305,20 @@ export async function runCaptureCommand(options: {
     viewport: ViewportSpec;
     theme: "light" | "dark";
     state: string;
+    pngName: string;
+    snapName: string;
   }> = [];
+
+  const pushJob = (job: {
+    id: string;
+    htmlPath: string | null;
+    targetUrl: string | null;
+    viewport: ViewportSpec;
+    theme: "light" | "dark";
+    state: string;
+  }): void => {
+    jobs.push({ ...job, pngName: "", snapName: "" });
+  };
 
   if (options.specPath !== null) {
     const absSpec = path.isAbsolute(options.specPath)
@@ -308,7 +335,7 @@ export async function runCaptureCommand(options: {
 
     if (Array.isArray(parsed.targets) && parsed.targets.length > 0) {
       for (const t of parsed.targets) {
-        jobs.push({
+        pushJob({
           id: t.id,
           htmlPath: t.html ? path.resolve(specDir, t.html) : null,
           targetUrl: t.url ?? null,
@@ -320,7 +347,7 @@ export async function runCaptureCommand(options: {
     } else {
       const states = parsed.states && parsed.states.length > 0 ? parsed.states : ["default"];
       for (const st of states) {
-        jobs.push({
+        pushJob({
           id: st === "default" ? "default" : `state-${st}`,
           htmlPath: parsed.html ? path.resolve(specDir, parsed.html) : null,
           targetUrl: parsed.url ?? null,
@@ -336,7 +363,7 @@ export async function runCaptureCommand(options: {
     if (themeRaw !== "light" && themeRaw !== "dark") {
       throw new BulgasariDomainError("USAGE_ERROR", `Invalid --theme ${JSON.stringify(themeRaw)}`);
     }
-    jobs.push({
+    pushJob({
       id: "default",
       htmlPath: options.htmlPath,
       targetUrl: options.targetUrl,
@@ -345,6 +372,23 @@ export async function runCaptureCommand(options: {
       state: "default",
     });
   }
+
+  for (const job of jobs) {
+    const safeId = job.id.replace(/[^A-Za-z0-9._-]/g, "_");
+    job.pngName = jobs.length === 1 && safeId === "default" ? "screenshot.png" : `${safeId}.png`;
+    job.snapName =
+      jobs.length === 1 && safeId === "default" ? "dom-snapshot.json" : `${safeId}.dom.json`;
+  }
+
+  const plannedFiles = [
+    "capture-manifest.json",
+    ...jobs.flatMap((job) => [job.pngName, job.snapName]),
+  ];
+  const resolvedOutDir = options.receiptRequested
+    ? assertReceiptOutDirSafe(options.outDir, options.cwd, options.repoRoot, plannedFiles)
+    : path.isAbsolute(options.outDir)
+      ? options.outDir
+      : path.resolve(options.cwd, options.outDir);
 
   let ownedBrowser: Browser | null = null;
   let pool: ReusableContextPool | null = null;
@@ -403,10 +447,7 @@ export async function runCaptureCommand(options: {
         throw err;
       }
 
-      const safeId = job.id.replace(/[^A-Za-z0-9._-]/g, "_");
-      const pngName = jobs.length === 1 && safeId === "default" ? "screenshot.png" : `${safeId}.png`;
-      const snapName =
-        jobs.length === 1 && safeId === "default" ? "dom-snapshot.json" : `${safeId}.dom.json`;
+      const { pngName, snapName } = job;
       const pngAbs = path.join(resolvedOutDir, pngName);
       const snapAbs = path.join(resolvedOutDir, snapName);
 
