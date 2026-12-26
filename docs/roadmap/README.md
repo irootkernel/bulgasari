@@ -50,6 +50,7 @@ Epic status is independent of child task status. Completing every child task doe
 | TASK-016 | Prevent macOS `chrome-headless-shell` GPU screenshot hangs and configure parallel integration timeout | Enforce deterministic software rasterizer flags (`--disable-gpu`, `--disable-software-rasterizer`, `--in-process-gpu`, `PLAYWRIGHT_LEGACY_SCREENSHOT=1` disabling `CDPScreenshotNewSurface`), add a cached screenshot compositor health probe with `--single-process` fallback and bounded `closeBrowserSafely`, and set `30s` `test:int` timeout. | Completed | TASK-015 |
 | TASK-017 | Align `tide.doctor/v1`, `tide.error/v1`, human doctor format, and `clean` selector checks with `tide check` `v0.1.0` | Populate `remediation[]` and `checks[].summary` (`pass\|warn\|fail`) in `tide.doctor/v1`, emit `bulgasari v<version> — <status> (service: n/a)` human doctor headers, emit `{schema, tool, error: {code, message, retryable}}` (`<= 512` B) in `tide.error/v1`, and refuse missing/zero/overflowing `clean` selectors with exit `2`. | Completed | TASK-016 |
 | TASK-018 | Reconcile Stage 1 closeout documentation, architecture layout map, CLI help text, and `CHANGELOG.md` | Synchronize `docs/architecture/README.md` source layout, `README.md` / `README.ko.md` / `src/cli/help.ts` `clean` selector syntax, and `CHANGELOG.md` Stage 1 `v0.1.0` release candidate notes. | Completed | TASK-017 |
+| TASK-020 | Reconcile Stage 1 Golden `report` Before/After candidate images, font-readiness policy, gitignored receipt `--out-dir` handling, pixel-diff spec wording, and `CHANGELOG.md` category header ahead of `v0.1.0` | Fix `bulgasari report` on `bulgasari.golden-compare/v1` (`src/bundle/report.ts`) so Before/After bundles preserve distinct baseline vs. candidate PNGs instead of copying the baseline twice, align `capture` receipt `--out-dir` (`src/capture/runner.ts`) and font-readiness (`ENV_INCONCLUSIVE` vs. `doctor` `warn`) behavior with `docs/specs/cli-and-tide-contract.md`, align Stage 1 `golden compare` pixel/dimension wording in `docs/specs/haeryong-bundles-and-goldens.md` and `EPIC-004` prose, and normalize `CHANGELOG.md`'s `### Added` category heading for `inspect_release_notes.py`. | Planned | TASK-018; TASK-019 |
 
 ## EPIC-001: Establish TypeScript/Bun TIDE-CLI Foundation, ~/.root-kernel/bulgasari Home, and Vitest/pytest Harness
 
@@ -61,7 +62,7 @@ Epic status is independent of child task status. Completing every child task doe
 
 Initialize `bun.lock` (`bun@1.3.14`), build the TypeScript CLI core (`src/cli`, `src/tide`) conforming to [`docs/specs/tide-and-aquarium-tobe.md`](../specs/tide-and-aquarium-tobe.md), implement `bulgasari version` (bare-SemVer `--json` and 6-surface `--contract --json` advertising Stage 1's 5 capabilities and build-embedded `tide-tree-sha256/v1`), `bulgasari doctor` (`Playwright` revision & font readiness), `bulgasari clean` (`workspace` & `global` scopes), `${BULGASARI_HOME:-${ROOT_KERNEL_HOME:-~/.root-kernel}/bulgasari}` path resolution, untracked-clean scratch `tree_oid` `TIDE-2` receipt helpers (`fs.linkSync`), and pass the full `Makefile` pyramid (`test-unit`, `test-int`, `test-e2e-system`, `test-e2e-ui`).
 
-**Detailed SOT:** [Bulgasari Stage 1 v0.1.0 MVP execution dossier](../todo/TODO-BULGASARI-STAGE1-V010-MVP.md)
+**Canonical Outcomes:** [CLI and TIDE contract](../specs/cli-and-tide-contract.md), [Aquarium TO-BE and TIDE reference](../specs/tide-and-aquarium-tobe.md), and [TESTING.md](../../TESTING.md)
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
@@ -79,7 +80,7 @@ Initialize `bun.lock` (`bun@1.3.14`), build the TypeScript CLI core (`src/cli`, 
 
 Deliver `src/dna` and `bulgasari extract-style`, including Draft 2020-12 `bulgasari.tokens/v1` (`design/tokens/*.yaml`) schemas, exact sRGB -> OKLab -> OKLCH & APCA `0.0.98G-4g` (`Lc`) perceptual math, modular typography & `tabular-nums` rhythm rules, spacing-grid & concentric border-radius (`R_outer = R_inner + padding`) extraction, and the four built-in archetype packs (`cockpit-dense`, `consumer-clean`, `editorial-calm`, `game-tactile`).
 
-**Detailed SOT:** [Bulgasari Stage 1 v0.1.0 MVP execution dossier](../todo/TODO-BULGASARI-STAGE1-V010-MVP.md)
+**Canonical Outcomes:** [Design DNA and X-Ray critique](../specs/design-dna-and-xray-critique.md), [CLI and TIDE contract](../specs/cli-and-tide-contract.md), and [Architecture](../architecture/README.md)
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
@@ -96,7 +97,7 @@ Deliver `src/dna` and `bulgasari extract-style`, including Draft 2020-12 `bulgas
 
 Implement `src/capture` (deterministic Playwright viewport/theme/motion-frozen capture with environment manifest hashing) and `src/critique` (`bulgasari critique` measuring `XRAY-001`..`007`, including Korean typography `word-break: keep-all`/orphan detection and off-token hex blockers, with `TIDE-2` receipt output).
 
-**Detailed SOT:** [Bulgasari Stage 1 v0.1.0 MVP execution dossier](../todo/TODO-BULGASARI-STAGE1-V010-MVP.md)
+**Canonical Outcomes:** [Design DNA and X-Ray critique](../specs/design-dna-and-xray-critique.md) and [CLI and TIDE contract](../specs/cli-and-tide-contract.md)
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
@@ -113,7 +114,7 @@ Implement `src/capture` (deterministic Playwright viewport/theme/motion-frozen c
 
 Deliver `bulgasari variants`, `bulgasari golden <compare|propose>`, and `bulgasari report`, compiling self-contained `Haeryong viewer-protocol` (`TASK-017-01` `W1`/`N1`) visual comparison and Before/After bundles (single root `index.html`, `./` relative-only asset paths, `<= 25 MB`, zero CDN/external network, zero `localStorage`/`sessionStorage`/`indexedDB`/`cookie`/`Worker("./...")`/`window.open` for `origin === "null"` compatibility) while enforcing `Concept Frame != Golden`.
 
-**Detailed SOT:** [Bulgasari Stage 1 v0.1.0 MVP execution dossier](../todo/TODO-BULGASARI-STAGE1-V010-MVP.md)
+**Canonical Outcomes:** [Haeryong bundles and Goldens](../specs/haeryong-bundles-and-goldens.md) and [CLI and TIDE contract](../specs/cli-and-tide-contract.md)
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
@@ -130,9 +131,10 @@ Deliver `bulgasari variants`, `bulgasari golden <compare|propose>`, and `bulgasa
 
 Finalize `skills/use-bulgasari/`, package the self-contained `~/.root-kernel/bulgasari/` `darwin-arm64` archive, enroll multi-viewport Playwright matrix and system-installed `tide` (`v0.1.0`) `tide check --cli --expect-worktree-clean` gates in `make test-deploy`, and prepare `v0.1.0` release handoff for Aquarium (`ui-design-verification` soft slot) and post-`INIT-08` `Haeryong` `companion_skills` registration.
 
-**Detailed SOT:** [Bulgasari Stage 1 v0.1.0 MVP execution dossier](../todo/TODO-BULGASARI-STAGE1-V010-MVP.md)
+**Canonical Outcomes:** [use-bulgasari skill](../../skills/use-bulgasari/SKILL.md), [Release policy](../ops/release-policy.md), and [CHANGELOG.md](../../CHANGELOG.md)
 
 | Task | Title | Summary | Status | Depends On |
 | --- | --- | --- | --- | --- |
 | TASK-011 | Finalize `skills/use-bulgasari`, `~/.root-kernel/bulgasari/` archive packager, and `make test-deploy` `tide check` gates | Reconcile `SKILL.md` (`< 10,000` B) and `references/*.md`, verify `tide-tree-sha256/v1` parity, and enroll full multi-viewport Playwright matrix + `TMPDIR=/tmp tide check ./bin/bulgasari --cli --source-root . --expect-worktree-clean --expect-receipt-cmd golden compare` in `make test-deploy`. | Completed | TASK-010 |
 | TASK-012 | Reconcile `CHANGELOG.md`, bilingual READMEs, and verify `v0.1.0` sealed-archive release gates | Pass `make test` and `make test-deploy` against `BULGASARI_TEST_INSTALLED_BINARY` from an isolated `BULGASARI_HOME` and prepare `v0.1.0` release candidate handoff. | Completed | TASK-011 |
+| TASK-019 | Add atomic local system installer (`make install`) for standalone `darwin-arm64` binary and paired `use-bulgasari` skill | Compile standalone `darwin-arm64` executable via `bun build --compile` with build-time `.playwright` fallback root and add `scripts/install_local.py` + `make install` verifying `tide-tree-sha256/v1` skill parity (`1adb80e1`). | Completed | TASK-012; TASK-018 |

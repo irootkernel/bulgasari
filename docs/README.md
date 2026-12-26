@@ -25,7 +25,7 @@ The CLI version constant (`src/cli/`) and [`package.json`](../package.json) own 
 | Implementation tips | [`docs/implementation-tips/README.md`](implementation-tips/README.md) | **AS-IS** | Non-normative maintainer guidance for Playwright 1x reuse, `origin === "null"` bundle checks, and Make-owned testing |
 | Operations | [`docs/ops/README.md`](ops/README.md) | **AS-IS** | Stateless `~/.root-kernel/bulgasari/` runtime boundary, Playwright/font prerequisites, and normative release policy |
 | Roadmap | [`docs/roadmap/README.md`](roadmap/README.md) | **TO-BE / Delivery State** | Adopted `EPIC-NNN` and `TASK-NNN` identity, ordering, dependencies, lifecycle vocabulary, and current status |
-| TODO and work dossiers | [`docs/todo/README.md`](todo/README.md) | **TO-BE** | Stage 2 (`Storyboard`) & Stage 3 (`Flutter Parity`) candidates plus temporary execution SOT dossiers for adopted Stage 1 epics |
+| TODO and work dossiers | [`docs/todo/README.md`](todo/README.md) | **TO-BE** | Stage 2 (`Storyboard`) & Stage 3 (`Flutter Parity`) candidates plus temporary execution SOT dossiers for adopted epics (promoted and retired at closeout) |
 | Deferred feedback | [`docs/deferred-feedback/README.md`](deferred-feedback/README.md) | **TO-BE** | Small actionable findings intentionally postponed from current work |
 
 ## Maintainer Navigation
@@ -35,7 +35,7 @@ The CLI version constant (`src/cli/`) and [`package.json`](../package.json) own 
 - Review [Architecture decision records](architecture-decision-records/README.md) (`ADR-0001`–`ADR-0002`) before proposing separate Web/Flutter binaries, `Podway` storyboard extensions, standalone web UIs, or automatic Golden overwrites.
 - Follow [Implementation tips](implementation-tips/README.md) and [Testing and releasing](implementation-tips/testing-and-releasing.md) when modifying OKLCH/APCA rules, Playwright harnesses, or `Haeryong` HTML templates.
 - Consult [Operations](ops/README.md) and the normative [Release policy](ops/release-policy.md) designated by root [`AGENTS.md`](../AGENTS.md).
-- Check the [Roadmap](roadmap/README.md) for Stage 1 `v0.1.0` delivery state, [TODO and work dossiers](todo/README.md) for the Stage 1 dossier and Stage 2–3 candidates, and [Deferred feedback](deferred-feedback/README.md) for postponed minor items.
+- Check the [Roadmap](roadmap/README.md) for Stage 1 `v0.1.0` delivery state, [TODO and work dossiers](todo/README.md) for active work dossiers and Stage 2–3 candidates, and [Deferred feedback](deferred-feedback/README.md) for postponed minor items.
 
 ## Directory Agent Guidance Coverage
 

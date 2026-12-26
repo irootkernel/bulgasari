@@ -4,9 +4,7 @@ This index owns **TO-BE** future epic-sized candidates (Stages 2 and 3) that hav
 
 ## Adopted Roadmap Work Dossiers
 
-| Dossier | Consumers | Scope Summary |
-| --- | --- | --- |
-| [TODO-BULGASARI-STAGE1-V010-MVP.md](TODO-BULGASARI-STAGE1-V010-MVP.md) | [`EPIC-001`](../roadmap/README.md#epic-001-establish-typescriptbun-tide-cli-foundation-root-kernelbulgasari-home-and-vitestpytest-harness), [`EPIC-002`](../roadmap/README.md#epic-002-implement-design-dna-extraction-extract-style-oklchconcentric-radius-schemas-and-4-built-in-archetypes), [`EPIC-003`](../roadmap/README.md#epic-003-implement-playwright-deterministic-capture-and-7-point-designer-x-ray-aesthetic-critique-engine), [`EPIC-004`](../roadmap/README.md#epic-004-implement-multi-variant-studio-haeryong-viewer-protocol-root-indexhtml-bundles-and-immutable-golden-tide-2-receipts), [`EPIC-005`](../roadmap/README.md#epic-005-finalize-paired-use-bulgasari-skill-stage-1-deploy-corpus-and-v010-release-readiness) | Stage 1 Web Design Amplification & `Haeryong` Companion MVP (`bulgasari v0.1.0`): `TIDE-CLI`/`1`/`2`, `extract-style` + 4 archetypes, 7-point Designer X-Ray `critique`, `variants`/`report` `origin === "null"` root-`index.html` bundles, and immutable `golden compare/propose`. Delete at `EPIC-005` closeout after promoting durable outcomes. |
+None active. Durable Stage 1 `v0.1.0` contracts were promoted to canonical specs, architecture, and ops documents upon `EPIC-001` through `EPIC-005` completion.
 
 ## Unadopted TODO Candidates
 

@@ -62,7 +62,7 @@ Bulgasari repository guidance for AI coding agents (sole repository-managed root
 - Aquarium release notes: CHANGELOG.md
 - `docs/ops/release-policy.md`: normative release policy, `tide check` (`tide` `v0.1.0`) conformance, honest per-stage `capabilities[]` advertisement, and `~/.root-kernel/bulgasari/` packaging rules.
 - `docs/README.md`: `single-scope` documentation index, 8-role ownership map, directory `AGENTS.md` coverage, and documentation checks.
-- `docs/roadmap/README.md`: sole authority for `EPIC-NNN` / `TASK-NNN` identity, ordering, dependencies, and status (`docs/todo/README.md`: Stage 2/3 candidates & active Stage 1 dossier; `docs/deferred-feedback/README.md`: postponed findings).
+- `docs/roadmap/README.md`: sole authority for `EPIC-NNN` / `TASK-NNN` identity, ordering, dependencies, and status (`docs/todo/README.md`: Stage 2/3 candidates & active execution dossiers; `docs/deferred-feedback/README.md`: postponed findings).
 - `docs/specs/` & `docs/architecture/`: Aquarium TO-BE (`First Impact` `v0.2.0`) & `TIDE v1.0` wire contracts, OKLCH/APCA & 7-point Designer X-Ray rules (`XRAY-001`..`007`), `Haeryong viewer-protocol` (`W1`/`N1`) root-`index.html` bundle contract, and Golden/Parity boundaries.
 - `Makefile`, `TESTING.md`, `.gaori/tester.yaml`: sole Make-owned verification (`aquarium-test-contract/v2`, `Profile: make`, `.NOTPARALLEL:`, `test-e2e-system` + `test-e2e-ui`, and `test-deploy`).
 - `config.template.yaml`: template for gitignored `/config.yaml` (`isolation_dir` for multi-variant Playwright captures and isolated E2E runs).
